@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Transportes Mimbral — Pizarra Diaria CMPC v2</title>
+  <title>Transportes Mimbral — Pizarra Diaria CMPC</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
@@ -211,7 +211,7 @@
 
     .side-list { max-height: 330px; overflow-y: auto; }
     .side-item {
-      padding: 7px 12px; border-bottom: 1px solid var(--border-soft);
+      padding: 8px 12px; border-bottom: 1px solid var(--border-soft);
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .side-item:last-child { border-bottom: none; }
@@ -219,6 +219,25 @@
       width: 22px; height: 22px; border-radius: 50%; background: var(--hdr-dark); color: #fff;
       font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
+    .rest-clock-wrap {
+      margin-top: 4px; display: flex; flex-direction: column; gap: 3px;
+    }
+    .rest-clock-row {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .rest-bar {
+      width: 100%; max-width: 205px; height: 4px; background: #e2e8f0; border-radius: 99px; overflow: hidden;
+    }
+    .rest-bar-fill {
+      height: 100%; border-radius: 99px; transition: width 0.4s ease;
+    }
+    .rest-bar-fill.resting { background: #d97706; }
+    .rest-bar-fill.ready { background: #059669; }
+    .hdr-select-sm {
+      font-size: 11px; padding: 2px 6px; border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.12); color: #fff;
+    }
+    .hdr-select-sm option { color: #1f2933; background: #fff; }
 
     /* Modals */
     .modal-backdrop {
@@ -297,7 +316,7 @@
 <header>
   <div class="brand">
     <h1>TRANSPORTES MIMBRAL — PIZARRA DIARIA CMPC</h1>
-    <p id="hdr-sub-info">Coordinación de Despachos, Cola FIFO Automática, Tránsito Activo y Retornos en Tiempo Real</p>
+    <p id="hdr-sub-info">Coordinación de Despachos, Disponibles (Reloj 8h), Tránsito Activo y Retornos en Tiempo Real</p>
   </div>
   <div class="hdr-actions">
     <span id="conn-badge" class="badge-conn offline" onclick="openSupabaseModal()" title="Configurar conexión a Supabase">
@@ -379,7 +398,7 @@
                   <th>Conductor / Patente</th>
                   <th>Salida (Origen / Hr)</th>
                   <th>Destino / Zona</th>
-                  <th>Llegada Destino</th>
+                  <th>Descarga del Destino</th>
                   <th>Retorno (Tipo / Ruta / Hr)</th>
                   <th>Llegada Base</th>
                   <th>Estado</th>
@@ -391,11 +410,11 @@
           </div>
         </div>
 
-        <!-- BOLSA DE RETORNOS DEL DÍA -->
+        <!-- RETORNOS DEL DÍA -->
         <div class="panel">
           <div class="panel-hdr" style="background:#475569;">
-            <h2>4. Bolsa de Retornos del Día (<span id="hdr-bolsa-count">0</span> cupos)</h2>
-            <button class="btn-sm" onclick="openBolsaModal()">+ Agregar Oferta</button>
+            <h2>4. Retornos del Día (<span id="hdr-bolsa-count">0</span>)</h2>
+            <button class="btn-sm" onclick="openBolsaModal()">+ Agregar Retorno Disponible</button>
           </div>
           <div class="table-wrap">
             <table>
@@ -421,7 +440,12 @@
       <div>
         <div class="panel">
           <div class="panel-hdr" style="background:#2d3748;">
-            <h2>2. Cola FIFO — Disponibles (<span id="hdr-fifo-count">0</span>)</h2>
+            <h2>2. Disponibles (<span id="hdr-fifo-count">0</span>)</h2>
+            <select id="fifo-rest-filter" class="hdr-select-sm" onchange="renderBoard()" title="Filtrar por descanso de 8 horas">
+              <option value="all">Todos (Reloj 8h)</option>
+              <option value="ready">Solo Listos (+8h)</option>
+              <option value="resting">En Descanso (&lt;8h)</option>
+            </select>
           </div>
           <div id="fifo-list" class="side-list"></div>
         </div>
@@ -635,7 +659,7 @@
           </select>
         </div>
         <div class="form-group">
-          <label>Llegada / Descarga Destino</label>
+          <label>Descarga del Destino</label>
           <input type="datetime-local" id="tr-llegada-dest" />
         </div>
         <div class="form-group">
@@ -730,7 +754,7 @@
 <div id="modal-bolsa" class="modal-backdrop">
   <div class="modal" style="max-width:460px;">
     <div class="modal-hdr">
-      <h3>Agregar Carga a Bolsa de Retornos</h3>
+      <h3>Agregar Retorno Disponible</h3>
       <button class="btn-hdr btn-sm" onclick="closeModal('modal-bolsa')">✕</button>
     </div>
     <div class="modal-body">
@@ -759,7 +783,7 @@
     </div>
     <div class="modal-ftr">
       <button onclick="closeModal('modal-bolsa')">Cancelar</button>
-      <button class="btn-ok" onclick="saveBolsa()">Agregar Oferta</button>
+      <button class="btn-ok" onclick="saveBolsa()">Agregar Retorno Disponible</button>
     </div>
   </div>
 </div>
@@ -1304,13 +1328,74 @@ function computeFifoQueue(ymd) {
       lastTs: last ? last.ts : 0
     });
   }
-  avail.sort((a, b) => a.lastTs - b.lastTs || a.conductor.localeCompare(b.conductor));
+  avail.sort((a, b) => {
+    const aHas = a.lastTs > 0 ? 0 : 1;
+    const bHas = b.lastTs > 0 ? 0 : 1;
+    if (aHas !== bHas) return aHas - bHas;
+    return a.lastTs - b.lastTs || a.conductor.localeCompare(b.conductor);
+  });
   return avail;
 }
 
 // =============================================================================
 // RENDERIZADO PRINCIPAL
 // =============================================================================
+const REST_HOURS = 8;
+const REST_MS = REST_HOURS * 3600 * 1000;
+
+function formatHMS(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const pad = n => String(n).padStart(2, "0");
+  return `${pad(h)}:${pad(m)}:${pad(s)}`;
+}
+
+function getRestInfo(lastTs, nowMs = Date.now()) {
+  if (!lastTs || lastTs <= 0) {
+    return { status: "nodata", readyIso: null, remMs: 0, pct: 0, readyLabel: "Sin hora sitio" };
+  }
+  const readyTs = lastTs + REST_MS;
+  const readyIso = new Date(readyTs).toISOString();
+  const remMs = readyTs - nowMs;
+  const elapsedMs = nowMs - lastTs;
+  const pct = Math.min(100, Math.max(0, (elapsedMs / REST_MS) * 100));
+  if (remMs > 0) {
+    return { status: "resting", readyIso, remMs, pct, readyLabel: fmtShortDT(readyIso) };
+  }
+  return { status: "ready", readyIso, remMs: 0, pct: 100, readyLabel: fmtShortDT(readyIso) };
+}
+
+function updateRestClocks() {
+  const nowMs = Date.now();
+  document.querySelectorAll(".rest-clock-wrap[data-last-ts]").forEach(el => {
+    const lastTs = Number(el.dataset.lastTs || 0);
+    if (!lastTs) return;
+    const info = getRestInfo(lastTs, nowMs);
+    const pill = el.querySelector(".rest-pill");
+    const readySpan = el.querySelector(".rest-ready");
+    const fill = el.querySelector(".rest-bar-fill");
+    if (!pill || !fill) return;
+    if (info.status === "resting") {
+      pill.className = "pill pill-warn rest-pill mono";
+      pill.textContent = `⏱ ${formatHMS(info.remMs)} / 8h`;
+      if (readySpan) readySpan.textContent = `Listo: ${info.readyLabel}`;
+      fill.className = "rest-bar-fill resting";
+      fill.style.width = info.pct.toFixed(1) + "%";
+    } else {
+      pill.className = "pill pill-ok rest-pill";
+      pill.textContent = "✓ 8h cumplidas";
+      if (readySpan) readySpan.textContent = `Desde ${info.readyLabel}`;
+      fill.className = "rest-bar-fill ready";
+      fill.style.width = "100%";
+    }
+  });
+}
+
+// Actualización en vivo cada segundo solo de los relojes de descanso (sin recargar tabla)
+setInterval(updateRestClocks, 1000);
+
 function renderAll() {
   renderBoard();
   if (currentTab === "flota") renderFlota();
@@ -1349,6 +1434,9 @@ function renderBoard() {
   const pctMeta = Math.round((execTrips.length / 15) * 100);
 
   const fifo = computeFifoQueue(selectedDate);
+  const nowMs = Date.now();
+  const fifoReadyCount = fifo.filter(f => getRestInfo(f.lastTs, nowMs).status === "ready").length;
+  const fifoRestingCount = fifo.filter(f => getRestInfo(f.lastTs, nowMs).status === "resting").length;
   const transit = getOpenTransitTrips(selectedDate);
   const activeNovs = getActiveNovedades(selectedDate);
   const dayBolsa = state.bolsa.filter(b => b.fecha === selectedDate);
@@ -1370,9 +1458,9 @@ function renderBoard() {
       <div class="kpi-sub">Tasa vacío: <strong>${pctVacio}</strong> · Pend/S.Reg: ${execTrips.length - definidos}</div>
     </div>
     <div class="kpi-card" style="border-left-color:#1e429f;">
-      <div class="kpi-lbl">Cola FIFO Disponibles</div>
+      <div class="kpi-lbl">Disponibles (Reloj 8h)</div>
       <div class="kpi-val">${fifo.length}</div>
-      <div class="kpi-sub">Tránsito activo: <strong>${transit.length}</strong></div>
+      <div class="kpi-sub">Listos +8h: <strong>${fifoReadyCount}</strong> · Descanso: <strong>${fifoRestingCount}</strong> · Tránsito: ${transit.length}</div>
     </div>
     <div class="kpi-card" style="border-left-color:#92400e;">
       <div class="kpi-lbl">Permisos / Averías Hoy</div>
@@ -1423,23 +1511,62 @@ function renderBoard() {
     }).join("");
   }
 
-  document.getElementById("hdr-fifo-count").textContent = fifo.length;
+  const restFilterEl = document.getElementById("fifo-rest-filter");
+  const restFilter = restFilterEl ? restFilterEl.value : "all";
+  const fifoFiltered = fifo.filter(f => {
+    const info = getRestInfo(f.lastTs, nowMs);
+    if (restFilter === "ready") return info.status === "ready";
+    if (restFilter === "resting") return info.status === "resting";
+    return true;
+  });
+
+  document.getElementById("hdr-fifo-count").textContent = fifoFiltered.length;
   const fifoEl = document.getElementById("fifo-list");
-  if (!fifo.length) {
-    fifoEl.innerHTML = `<div class="empty-msg">Sin conductores disponibles en base para esta fecha.</div>`;
+  if (!fifoFiltered.length) {
+    fifoEl.innerHTML = `<div class="empty-msg">Sin conductores disponibles en este filtro para esta fecha.</div>`;
   } else {
-    fifoEl.innerHTML = fifo.map((f, idx) => `
+    fifoEl.innerHTML = fifoFiltered.map((f, idx) => {
+      const info = getRestInfo(f.lastTs, nowMs);
+      let clockHtml = "";
+      if (info.status === "resting") {
+        clockHtml = `
+          <div class="rest-clock-wrap" data-last-ts="${f.lastTs}">
+            <div class="rest-clock-row">
+              <span class="pill pill-warn rest-pill mono">⏱ ${formatHMS(info.remMs)} / 8h</span>
+              <span class="small-muted rest-ready" style="display:inline;">Listo: ${info.readyLabel}</span>
+            </div>
+            <div class="rest-bar"><div class="rest-bar-fill resting" style="width:${info.pct.toFixed(1)}%;"></div></div>
+          </div>`;
+      } else if (info.status === "ready") {
+        clockHtml = `
+          <div class="rest-clock-wrap" data-last-ts="${f.lastTs}">
+            <div class="rest-clock-row">
+              <span class="pill pill-ok rest-pill">✓ 8h cumplidas</span>
+              <span class="small-muted rest-ready" style="display:inline;">Desde ${info.readyLabel}</span>
+            </div>
+            <div class="rest-bar"><div class="rest-bar-fill ready" style="width:100%;"></div></div>
+          </div>`;
+      } else {
+        clockHtml = `
+          <div class="rest-clock-wrap">
+            <div class="rest-clock-row">
+              <span class="pill pill-neut">⏱ Sin hora llegada al sitio</span>
+            </div>
+          </div>`;
+      }
+      return `
       <div class="side-item">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span class="fifo-num">${idx + 1}</span>
-          <div>
+        <div style="display:flex;align-items:flex-start;gap:8px;flex:1;min-width:0;">
+          <span class="fifo-num" style="margin-top:2px;">${idx + 1}</span>
+          <div style="flex:1;min-width:0;">
             <strong>${escapeHtml(f.conductor)}</strong> ${f.patente ? `<span class="mono" style="color:var(--muted);">(${f.patente})</span>` : ""}
-            <span class="small-muted">Últ. descarga: ${fmtShortDT(f.lastIso)} · ${escapeHtml(f.tipo_equipo)}</span>
+            <span class="small-muted">Llegó sitio: ${fmtShortDT(f.lastIso)} · ${escapeHtml(f.tipo_equipo)}</span>
+            ${clockHtml}
           </div>
         </div>
         <button class="btn-sm btn-dark" onclick="programFromFifo('${escapeJs(f.conductor)}','${f.lastIso || ""}')">+ Programar</button>
-      </div>
-    `).join("");
+      </div>`;
+    }).join("");
   }
 
   document.getElementById("hdr-transit-count").textContent = transit.length;
@@ -1479,7 +1606,7 @@ function renderBoard() {
   document.getElementById("hdr-bolsa-count").textContent = totalCupos;
   const bTbody = document.getElementById("bolsa-tbody");
   if (!dayBolsa.length) {
-    bTbody.innerHTML = `<tr><td colspan="8" class="empty-msg">Sin ofertas de retorno registradas para el ${selectedDate}.</td></tr>`;
+    bTbody.innerHTML = `<tr><td colspan="8" class="empty-msg">Sin retornos disponibles registrados para el ${selectedDate}.</td></tr>`;
   } else {
     bTbody.innerHTML = dayBolsa.map(b => {
       const asignados = execTrips.filter(v => (v.ruta_retorno || "").toLowerCase() === (b.cliente_ruta || "").toLowerCase()).length;
@@ -1865,14 +1992,14 @@ async function saveBolsa() {
       renderAll();
     }
     closeModal("modal-bolsa");
-    toast("Oferta agregada a bolsa", "ok");
+    toast("Retorno disponible agregado", "ok");
   } catch (err) {
     toast("Error: " + err.message, "err");
   }
 }
 
 async function deleteBolsa(id) {
-  if (!confirm("¿Eliminar oferta de bolsa?")) return;
+  if (!confirm("¿Eliminar este retorno disponible?")) return;
   try {
     if (isCloud && sbClient) {
       const { error } = await sbClient.from("bolsa_retornos").delete().eq("id", id);
@@ -1883,7 +2010,7 @@ async function deleteBolsa(id) {
       persistLocal();
       renderAll();
     }
-    toast("Oferta eliminada", "ok");
+    toast("Retorno disponible eliminado", "ok");
   } catch (err) {
     toast("Error: " + err.message, "err");
   }
@@ -1948,7 +2075,7 @@ async function saveNewConductor() {
 // =============================================================================
 function downloadCSV(rows, filename) {
   const cMap = getConductorMap();
-  const headers = ["ID","Fecha","Turno","Conductor","Patente","Tipo Equipo","Tipo Servicio","Origen","Hora Salida","Destino","Zona","Llegada Destino","Tipo Retorno","Ruta Retorno","Hora Retorno","Llegada Base","Estado","Observaciones"];
+  const headers = ["ID","Fecha","Turno","Conductor","Patente","Tipo Equipo","Tipo Servicio","Origen","Hora Salida","Destino","Zona","Descarga del Destino","Tipo Retorno","Ruta Retorno","Hora Retorno","Llegada Base","Estado","Observaciones"];
   const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = [headers.join(";")];
   for (const v of rows) {
