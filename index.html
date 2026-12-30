@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transportes Mimbral — Pizarra Diaria CMPC</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --hdr-dark: #1f2933;
+      --hdr-sub: #323f4b;
+      --border: #cbd2d9;
+      --border-soft: #e2e8f0;
+      --text: #1f2933;
+      --muted: #52606d;
+      --accent: #323f4b;
+      --ok-bg: #def7ec;
+      --ok-txt: #03543f;
+      --warn-bg: #fef3c7;
+      --warn-txt: #92400e;
+      --err-bg: #fde8e8;
+      --err-txt: #9b1c1c;
+      --info-bg: #e1effe;
+      --info-txt: #1e429f;
+      --radius: 6px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Roboto', Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    header {
+      background: var(--hdr-dark);
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 3px solid #52606d;
+    }
+    .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.4px; }
+    .brand p { font-size: 11px; color: #cbd2d9; margin-top: 2px; }
+    .hdr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge-conn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      cursor: pointer; border: 1px solid rgba(255,255,255,0.2);
+    }
+    .badge-conn.online { background: #03543f; color: #def7ec; }
+    .badge-conn.offline { background: #92400e; color: #fef3c7; }
+    .badge-conn.syncing { background: #1e429f; color: #e1effe; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+
+    button, .btn {
+      font-family: inherit; font-size: 12px; font-weight: 600;
+      padding: 6px 12px; border-radius: var(--radius);
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      cursor: pointer; transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #e4e7eb; }
+    .btn-dark { background: var(--hdr-sub); color: #fff; border-color: var(--hdr-sub); }
+    .btn-dark:hover { background: #1f2933; }
+    .btn-ok { background: #03543f; color: #fff; border-color: #03543f; }
+    .btn-ok:hover { background: #024130; }
+    .btn-danger { background: #fff; color: var(--err-txt); border-color: #f8b4b4; }
+    .btn-danger:hover { background: var(--err-bg); }
+    .btn-sm { padding: 3px 8px; font-size: 11px; }
+    .btn-hdr { background: rgba(255,255,255,0.1); color: #fff; border-color: rgba(255,255,255,0.25); }
+    .btn-hdr:hover { background: rgba(255,255,255,0.2); }
+
+    /* Setup Banner */
+    #setup-banner {
+      background: var(--warn-bg); color: var(--warn-txt);
+      border-bottom: 1px solid #f6d58e;
+      padding: 9px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      font-size: 12px;
+    }
+    #setup-banner.hidden { display: none; }
+
+    /* Navigation Tabs + Date Bar */
+    .toolbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--surface-alt); border: 1px solid var(--border);
+      padding: 6px 12px; font-weight: 600; color: var(--muted);
+    }
+    .tab-btn.active { background: var(--hdr-dark); color: #fff; border-color: var(--hdr-dark); }
+
+    .date-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .date-nav input[type="date"] {
+      padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius);
+      font-family: inherit; font-weight: 700; font-size: 13px; color: var(--text); background: var(--surface-alt);
+    }
+    .day-label { font-weight: 700; color: var(--hdr-sub); margin-left: 4px; text-transform: uppercase; font-size: 12px; }
+
+    main { padding: 16px 20px 40px; max-width: 1750px; margin: 0 auto; }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 10px; margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-left: 4px solid var(--hdr-sub); border-radius: var(--radius);
+      padding: 10px 14px;
+    }
+    .kpi-lbl { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: var(--text); margin: 2px 0; }
+    .kpi-sub { font-size: 11px; color: var(--muted); }
+
+    /* Main Split Layout */
+    .board-grid {
+      display: grid; grid-template-columns: 1fr 370px; gap: 16px; align-items: start;
+    }
+    @media (max-width: 1180px) { .board-grid { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden; margin-bottom: 14px;
+    }
+    .panel-hdr {
+      background: var(--hdr-sub); color: #fff; padding: 9px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .panel-hdr h2 { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
+    .panel-tools {
+      padding: 8px 12px; background: var(--surface-alt); border-bottom: 1px solid var(--border-soft);
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .panel-tools input, .panel-tools select {
+      padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 12px;
+      background: #fff; color: var(--text);
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      background: #edf2f7; color: var(--text); font-weight: 700; text-align: left;
+      padding: 7px 8px; border-bottom: 2px solid var(--border); white-space: nowrap; font-size: 11px;
+    }
+    td {
+      padding: 6px 8px; border-bottom: 1px solid var(--border-soft); vertical-align: middle;
+    }
+    tbody tr:nth-child(even) { background: #fafbfc; }
+    tbody tr:hover { background: #eef2f6; }
+
+    .pill {
+      display: inline-block; padding: 2px 7px; border-radius: 4px;
+      font-size: 10.5px; font-weight: 700; white-space: nowrap;
+    }
+    .pill-ok { background: var(--ok-bg); color: var(--ok-txt); }
+    .pill-err { background: var(--err-bg); color: var(--err-txt); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn-txt); }
+    .pill-info { background: var(--info-bg); color: var(--info-txt); }
+    .pill-neut { background: #e4e7eb; color: #323f4b; }
+
+    .mono { font-family: Consolas, Menlo, monospace; font-size: 11.5px; }
+    .small-muted { font-size: 10.5px; color: var(--muted); display: block; }
+    .empty-msg { padding: 18px; text-align: center; color: var(--muted); font-style: italic; font-size: 12px; }
+
+    .side-list { max-height: 330px; overflow-y: auto; }
+    .side-item {
+      padding: 7px 12px; border-bottom: 1px solid var(--border-soft);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .side-item:last-child { border-bottom: none; }
+    .fifo-num {
+      width: 22px; height: 22px; border-radius: 50%; background: var(--hdr-dark); color: #fff;
+      font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 8px; width: 100%; max-width: 680px;
+      max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+      border: 1px solid var(--border);
+    }
+    .modal-hdr {
+      background: var(--hdr-dark); color: #fff; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-hdr h3 { font-size: 14px; }
+    .modal-body { padding: 16px; }
+    .modal-ftr {
+      padding: 12px 16px; background: var(--surface-alt); border-top: 1px solid var(--border-soft);
+      display: flex; justify-content: flex-end; gap: 8px;
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; }
+    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .form-group input, .form-group select, .form-group textarea {
+      padding: 7px 9px; border: 1px solid var(--border); border-radius: var(--radius);
+      font-family: inherit; font-size: 12.5px; color: var(--text); background: #fff;
+    }
+    .form-group textarea { resize: vertical; min-height: 54px; }
+
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: var(--hdr-dark); color: #fff;
+      padding: 10px 16px; border-radius: var(--radius); font-size: 12px; font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2); z-index: 2000; display: none;
+    }
+    .toast.show { display: block; }
+    .toast.err { background: #9b1c1c; }
+    .toast.ok { background: #03543f; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>TRANSPORTES MIMBRAL — PIZARRA DIARIA CMPC</h1>
+    <p>Coordinación de Despachos, Cola FIFO Automática, Tránsito Activo y Retornos en Tiempo Real</p>
+  </div>
+  <div class="hdr-actions">
+    <span id="conn-badge" class="badge-conn offline" onclick="openSupabaseModal()" title="Configurar conexión a Supabase">
+      <span class="dot"></span> <span id="conn-text">Sin conectar a Supabase</span>
+    </span>
+    <button class="btn-hdr" onclick="refreshFromCloud()">↻ Sincronizar</button>
+    <button class="btn-hdr" onclick="exportDayCSV()">⬇ Exportar Día (CSV)</button>
+    <button class="btn-hdr" onclick="exportAllCSV()">⬇ Exportar Todo (CSV)</button>
+    <button class="btn-hdr" onclick="openSupabaseModal()">⚙ Supabase</button>
+  </div>
+</header>
+
+<div id="setup-banner">
+  <div>
+    <strong>Modo Local de Prueba:</strong> Los cambios se guardan solo en este navegador hasta que pegues tu clave pública (<code>anon</code> / <code>publishable</code>) de Supabase. Tu proyecto <code>mimbral-cmpc</code> ya está precargado.
+  </div>
+  <button class="btn-dark" onclick="openSupabaseModal()">Conectar con Supabase ahora</button>
+</div>
+
+<div class="toolbar">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="pizarra" onclick="switchTab('pizarra')">📋 Pizarra del Día</button>
+    <button class="tab-btn" data-tab="flota" onclick="switchTab('flota')">🚛 Flota y Patentes</button>
+    <button class="tab-btn" data-tab="novedades" onclick="switchTab('novedades')">📅 Novedades y Permisos</button>
+    <button class="tab-btn" data-tab="resumen" onclick="switchTab('resumen')">📊 Resumen Mensual</button>
+  </div>
+
+  <div class="date-nav">
+    <button onclick="shiftDate(-1)">◀ Ayer</button>
+    <input type="date" id="date-picker" onchange="onDateChange()" />
+    <button onclick="shiftDate(1)">Mañana ▶</button>
+    <button class="btn-sm" onclick="setSpecificDate('2026-12-28')">28 Dic</button>
+    <button class="btn-sm" onclick="setSpecificDate('2026-12-29')">29 Dic</button>
+    <button class="btn-sm" onclick="setSpecificDate('2026-12-30')">30 Dic</button>
+    <button class="btn-sm btn-dark" onclick="goToday()">Hoy</button>
+    <span id="day-name-label" class="day-label"></span>
+  </div>
+</div>
+
+<main>
+  <!-- ==================== VISTA 1: PIZARRA DEL DÍA ==================== -->
+  <section id="view-pizarra" class="view-section active">
+    <div class="kpi-grid" id="kpi-grid"></div>
+
+    <div class="board-grid">
+      <!-- COLUMNA PRINCIPAL: PROGRAMA DEL DÍA -->
+      <div>
+        <div class="panel">
+          <div class="panel-hdr">
+            <h2>1. Programa de Despachos y Retornos (<span id="hdr-trip-count">0</span> viajes)</h2>
+            <button class="btn-ok btn-sm" onclick="openTripModal()">+ Nuevo Viaje</button>
+          </div>
+          <div class="panel-tools">
+            <input type="text" id="filter-search" placeholder="Buscar conductor, patente, destino..." oninput="renderBoard()" style="min-width:210px;" />
+            <select id="filter-zona" onchange="renderBoard()">
+              <option value="">Todas las Zonas</option>
+              <option>SAI</option><option>CORONEL</option><option>STGO</option><option>VALPO</option><option>TLG</option><option>SUR</option><option>LOCAL</option>
+            </select>
+            <select id="filter-estado" onchange="renderBoard()">
+              <option value="">Todos los Estados</option>
+              <option>Programado</option><option>En Carga</option><option>En Ruta Ida</option><option>Por Descargar</option><option>En Retorno</option><option>Cerrado</option><option>Avería</option><option>Cancelado</option>
+            </select>
+            <select id="filter-retorno" onchange="renderBoard()">
+              <option value="">Todos los Retornos</option>
+              <option>Cargado</option><option>Retorna Vacío</option><option>Pendiente Asignar</option><option>Guarda en Zona</option><option>Sin Registro</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>N°</th>
+                  <th>Conductor / Patente</th>
+                  <th>Salida (Origen / Hr)</th>
+                  <th>Destino / Zona</th>
+                  <th>Llegada Destino</th>
+                  <th>Retorno (Tipo / Ruta / Hr)</th>
+                  <th>Llegada Base</th>
+                  <th>Estado</th>
+                  <th style="text-align:right;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="trips-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- BOLSA DE RETORNOS DEL DÍA -->
+        <div class="panel">
+          <div class="panel-hdr" style="background:#475569;">
+            <h2>4. Bolsa de Retornos del Día (<span id="hdr-bolsa-count">0</span> cupos)</h2>
+            <button class="btn-sm" onclick="openBolsaModal()">+ Agregar Oferta</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Zona</th>
+                  <th>Cliente / Ruta Retorno</th>
+                  <th style="text-align:center;">Solicitados</th>
+                  <th style="text-align:center;">Asignados</th>
+                  <th style="text-align:center;">Pendientes</th>
+                  <th>Estado</th>
+                  <th>Detalle</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="bolsa-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUMNA LATERAL: FIFO + TRÁNSITO ACTIVO + NOVEDADES -->
+      <div>
+        <!-- COLA FIFO AUTOMÁTICA -->
+        <div class="panel">
+          <div class="panel-hdr" style="background:#2d3748;">
+            <h2>2. Cola FIFO — Disponibles (<span id="hdr-fifo-count">0</span>)</h2>
+          </div>
+          <div id="fifo-list" class="side-list"></div>
+        </div>
+
+        <!-- TRÁNSITO ACTIVO (ARRASTRE AUTOMÁTICO DE DÍAS ANTERIORES) -->
+        <div class="panel">
+          <div class="panel-hdr" style="background:#92400e;">
+            <h2>3. Tránsito Activo / Por Descargar (<span id="hdr-transit-count">0</span>)</h2>
+          </div>
+          <div id="transit-list" class="side-list"></div>
+        </div>
+
+        <!-- PERMISOS / VACACIONES / AVERÍAS VIGENTES HOY -->
+        <div class="panel">
+          <div class="panel-hdr" style="background:#52606d;">
+            <h2>5. Permisos y Averías Vigentes (<span id="hdr-nov-count">0</span>)</h2>
+            <button class="btn-sm" onclick="openNovedadModal()">+ Novedad</button>
+          </div>
+          <div id="nov-day-list" class="side-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VISTA 2: FLOTA Y PATENTES ==================== -->
+  <section id="view-flota" class="view-section">
+    <div class="panel">
+      <div class="panel-hdr">
+        <h2>Maestro de Flota y Conductores Titulares (<span id="hdr-flota-count">0</span>)</h2>
+        <button class="btn-ok btn-sm" onclick="openConductorModal()">+ Agregar Conductor</button>
+      </div>
+      <div class="panel-tools">
+        <span class="small-muted" style="font-size:12px;">Edita la Patente, Tipo de Equipo (Cortina/Plano) o Última Descarga Base y presiona <strong>Guardar</strong> en la fila. El cambio se sincroniza de inmediato en la nube.</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Conductor</th>
+              <th>Patente Tracto</th>
+              <th>Tipo Equipo</th>
+              <th>Última Descarga Base (FIFO)</th>
+              <th>Activo</th>
+              <th>Viajes Reg.</th>
+              <th style="text-align:right;">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="flota-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VISTA 3: NOVEDADES ==================== -->
+  <section id="view-novedades" class="view-section">
+    <div class="panel">
+      <div class="panel-hdr">
+        <h2>Registro de Licencias, Vacaciones, Permisos y Averías (Por Rango de Fechas)</h2>
+        <button class="btn-ok btn-sm" onclick="openNovedadModal()">+ Nueva Novedad</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Conductor</th>
+              <th>Motivo</th>
+              <th>Desde</th>
+              <th>Hasta</th>
+              <th>Detalle</th>
+              <th style="text-align:right;">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="novedades-all-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VISTA 4: RESUMEN MENSUAL ==================== -->
+  <section id="view-resumen" class="view-section">
+    <div class="panel">
+      <div class="panel-hdr">
+        <h2>Consolidado Operativo por Mes (Calculado desde la Base de Datos)</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Mes</th>
+              <th style="text-align:center;">Días Op.</th>
+              <th style="text-align:center;">Viajes Ejecutados</th>
+              <th style="text-align:center;">Prom./Día</th>
+              <th style="text-align:center;">Ret. Cargado</th>
+              <th style="text-align:center;">Ret. Vacío</th>
+              <th style="text-align:center;">% Vacío (s/reg.)</th>
+              <th style="text-align:center;">SAI</th>
+              <th style="text-align:center;">CORONEL</th>
+              <th style="text-align:center;">STGO</th>
+              <th style="text-align:center;">VALPO</th>
+            </tr>
+          </thead>
+          <tbody id="resumen-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ==================== MODAL: CONECTAR SUPABASE ==================== -->
+<div id="modal-supabase" class="modal-backdrop">
+  <div class="modal" style="max-width:540px;">
+    <div class="modal-hdr">
+      <h3>⚙ Conexión a la Nube (Supabase)</h3>
+      <button class="btn-hdr btn-sm" onclick="closeModal('modal-supabase')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-bottom:12px; color:var(--muted); font-size:12px;">
+        Pega tu clave pública <strong>anon / publishable</strong> desde <strong>Supabase → Project Settings → API Keys</strong>. Esta clave queda guardada de forma segura solo en este navegador y habilita guardado permanente y sincronización multiusuario en tiempo real.
+      </p>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Project URL</label>
+          <input type="text" id="sb-url" value="https://jzazirxdwmrzpeamkldi.supabase.co" placeholder="https://xxxx.supabase.co" />
+        </div>
+        <div class="form-group full">
+          <label>API Key Pública (anon / publishable — NO usar service_role)</label>
+          <input type="password" id="sb-key" placeholder="eyJhbGciOiJIUzI1NiIs... o sb_publishable_..." />
+        </div>
+      </div>
+      <div id="sb-status-msg" style="margin-top:10px; font-size:12px; font-weight:600;"></div>
+    </div>
+    <div class="modal-ftr">
+      <button class="btn-danger" onclick="disconnectSupabase()">Usar Modo Local</button>
+      <button onclick="closeModal('modal-supabase')">Cancelar</button>
+      <button class="btn-ok" onclick="saveAndConnectSupabase()">Probar y Conectar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: CREAR / EDITAR VIAJE ==================== -->
+<div id="modal-trip" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-hdr">
+      <h3 id="modal-trip-title">Nuevo Viaje</h3>
+      <button class="btn-hdr btn-sm" onclick="closeModal('modal-trip')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="tr-id" />
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Fecha Programa *</label>
+          <input type="date" id="tr-fecha" required />
+        </div>
+        <div class="form-group">
+          <label>N° Turno</label>
+          <input type="number" id="tr-turno" min="1" value="1" />
+        </div>
+        <div class="form-group">
+          <label>Conductor *</label>
+          <select id="tr-conductor"></select>
+        </div>
+        <div class="form-group">
+          <label>Tipo de Servicio</label>
+          <select id="tr-tipo-srv">
+            <option>Regular CMPC</option><option>Adicional CMPC</option><option>Reemplazo</option><option>Otro Cliente</option><option>Reposicionamiento</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Origen / Salida</label>
+          <select id="tr-origen">
+            <option>CMPC Maule</option><option>Base Mimbral (San Javier)</option><option>Sitio Sandro</option><option>Planta Coronel</option><option>Otro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Hora Salida / Presentación</label>
+          <input type="time" id="tr-hora-salida" />
+        </div>
+        <div class="form-group">
+          <label>Destino</label>
+          <input type="text" id="tr-destino" list="dl-destinos" placeholder="Ej: San Antonio DYC" onchange="autoInferZona()" />
+          <datalist id="dl-destinos">
+            <option value="San Antonio DYC"><option value="Coronel"><option value="Valparaíso"><option value="Puerto Columbo">
+            <option value="Marinetti (Stgo)"><option value="Edipac (Stgo)"><option value="Chimolsa (Pte Alto)"><option value="Santiago DYC">
+            <option value="La Selecta"><option value="Mercado Libre (Stgo)"><option value="Base Mimbral">
+          </datalist>
+        </div>
+        <div class="form-group">
+          <label>Zona Destino</label>
+          <select id="tr-zona">
+            <option value="">-- Seleccionar --</option>
+            <option>SAI</option><option>CORONEL</option><option>STGO</option><option>VALPO</option><option>TLG</option><option>SUR</option><option>LOCAL</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Llegada / Descarga Destino</label>
+          <input type="datetime-local" id="tr-llegada-dest" />
+        </div>
+        <div class="form-group">
+          <label>Estado del Viaje</label>
+          <select id="tr-estado">
+            <option>Programado</option><option>En Carga</option><option>En Ruta Ida</option><option>Por Descargar</option>
+            <option>En Retorno</option><option>Cerrado</option><option>Avería</option><option>Cancelado</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Tipo de Retorno</label>
+          <select id="tr-tipo-ret" onchange="onTipoRetChange()">
+            <option>Pendiente Asignar</option><option>Cargado</option><option>Retorna Vacío</option><option>Guarda en Zona</option><option>Sin Registro</option><option>Cancelado</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Cliente / Ruta de Retorno</label>
+          <input type="text" id="tr-ruta-ret" list="dl-retornos" placeholder="Ej: Polpaico - Mimbral" />
+          <datalist id="dl-retornos">
+            <option value="N/A - Retorna Vacío"><option value="Polpaico - Mimbral"><option value="Polpaico - Comercial">
+            <option value="MTS - Mimbral"><option value="Knauf - Mimbral"><option value="Aislante Nacional - Mimbral">
+            <option value="Aislantes Volcán - Mimbral"><option value="Codelpa - Mimbral"><option value="Weber - Mimbral">
+            <option value="Alcatrans - Talagante"><option value="Ulog SAI - Cartocor"><option value="Medlog SAI - Valparaíso">
+            <option value="Sitio Sandro - Mimbral"><option value="Cortina Sitio - Mimbral"><option value="Soprocal - Chillán">
+            <option value="Aceros Cox - Mimbral"><option value="Perfimet - Mimbral"><option value="Anagra - Mimbral">
+            <option value="Enlace SAI - Valparaíso (CMPC)"><option value="Enlace Valparaíso - DYC SAI (CMPC)">
+          </datalist>
+        </div>
+        <div class="form-group">
+          <label>Hora Salida Retorno</label>
+          <input type="time" id="tr-hora-ret" />
+        </div>
+        <div class="form-group">
+          <label>Llegada Base (Fin de Ciclo)</label>
+          <input type="datetime-local" id="tr-llegada-base" />
+        </div>
+        <div class="form-group full">
+          <label>Observaciones Operativas</label>
+          <textarea id="tr-obs" placeholder="Reemplazos, guías, averías, detalles de carga..."></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-ftr">
+      <button onclick="closeModal('modal-trip')">Cancelar</button>
+      <button class="btn-ok" onclick="saveTrip()">Guardar Viaje</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: NUEVA NOVEDAD ==================== -->
+<div id="modal-novedad" class="modal-backdrop">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-hdr">
+      <h3>Registrar Permiso / Licencia / Vacaciones / Avería</h3>
+      <button class="btn-hdr btn-sm" onclick="closeModal('modal-novedad')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Conductor</label>
+          <select id="nv-conductor"></select>
+        </div>
+        <div class="form-group full">
+          <label>Motivo</label>
+          <select id="nv-motivo">
+            <option>Licencia Médica</option><option>Vacaciones</option><option>Permiso</option>
+            <option>Hora Médica / Exámenes</option><option>Avería / Taller</option><option>Asignado Tarros</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Fecha Inicio</label>
+          <input type="date" id="nv-ini" />
+        </div>
+        <div class="form-group">
+          <label>Fecha Término</label>
+          <input type="date" id="nv-fin" />
+        </div>
+        <div class="form-group full">
+          <label>Detalle</label>
+          <input type="text" id="nv-detalle" placeholder="Ej: Retoma jueves 07/01" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-ftr">
+      <button onclick="closeModal('modal-novedad')">Cancelar</button>
+      <button class="btn-ok" onclick="saveNovedad()">Guardar Novedad</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: NUEVA OFERTA BOLSA ==================== -->
+<div id="modal-bolsa" class="modal-backdrop">
+  <div class="modal" style="max-width:460px;">
+    <div class="modal-hdr">
+      <h3>Agregar Carga a Bolsa de Retornos</h3>
+      <button class="btn-hdr btn-sm" onclick="closeModal('modal-bolsa')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Fecha</label>
+          <input type="date" id="bl-fecha" />
+        </div>
+        <div class="form-group">
+          <label>Zona</label>
+          <select id="bl-zona"><option>STGO</option><option>SAI</option><option>VALPO</option><option>CORONEL</option><option>TLG</option><option>SUR</option></select>
+        </div>
+        <div class="form-group full">
+          <label>Cliente / Ruta</label>
+          <input type="text" id="bl-ruta" list="dl-retornos" placeholder="Ej: Polpaico - Mimbral" />
+        </div>
+        <div class="form-group">
+          <label>Cupos</label>
+          <input type="number" id="bl-cupos" min="1" value="1" />
+        </div>
+        <div class="form-group">
+          <label>Detalle / Ventana</label>
+          <input type="text" id="bl-detalle" placeholder="Ej: Retiro 14:00 hrs" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-ftr">
+      <button onclick="closeModal('modal-bolsa')">Cancelar</button>
+      <button class="btn-ok" onclick="saveBolsa()">Agregar Oferta</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: NUEVO CONDUCTOR ==================== -->
+<div id="modal-conductor" class="modal-backdrop">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-hdr">
+      <h3>Agregar Conductor / Equipo</h3>
+      <button class="btn-hdr btn-sm" onclick="closeModal('modal-conductor')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Nombre (Ej: J. PEREZ)</label>
+          <input type="text" id="cd-nombre" placeholder="INICIAL. APELLIDO" />
+        </div>
+        <div class="form-group">
+          <label>Patente Tracto</label>
+          <input type="text" id="cd-patente" placeholder="ABCD-12" />
+        </div>
+        <div class="form-group">
+          <label>Tipo Equipo</label>
+          <select id="cd-tipo"><option>Cortina</option><option>Plano</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-ftr">
+      <button onclick="closeModal('modal-conductor')">Cancelar</button>
+      <button class="btn-ok" onclick="saveNewConductor()">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+// =============================================================================
+// CONFIGURACIÓN Y ESTADO GLOBAL
+// =============================================================================
+const DEFAULT_SB_URL = "https://jzazirxdwmrzpeamkldi.supabase.co";
+const LS_SB_URL = "mimbral_cmpc_sb_url";
+const LS_SB_KEY = "mimbral_cmpc_sb_key";
+const LS_LOCAL_DB = "mimbral_cmpc_local_db_v1";
+
+const FALLBACK_SEED = {"conductores": [{"nombre": "A. JAQUE", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-26T20:21"}, {"nombre": "A. SALAZAR", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-28T21:37"}, {"nombre": "A. VALDES", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-29T10:40"}, {"nombre": "C. BRAVO", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-28T19:20"}, {"nombre": "C. GONZALEZ", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-28T17:00"}, {"nombre": "C. QUIROZ", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-26T17:15"}, {"nombre": "C. ROTTIER", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-28T13:23"}, {"nombre": "D. HIGUERAS", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-26T16:30"}, {"nombre": "D. JELVEZ", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-28T14:01"}, {"nombre": "D. ROMERO", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-28T09:11"}, {"nombre": "E. MORALES", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-26T21:22"}, {"nombre": "F. GONZALEZ", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-29T11:21"}, {"nombre": "G. NORAMBUENA", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": null}, {"nombre": "J. BENAVIDES", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-29T10:11"}, {"nombre": "J. CARDENAS", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-29T11:53"}, {"nombre": "J. LAGOS", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-28T11:27"}, {"nombre": "J. LARA", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-29T08:14"}, {"nombre": "J. ZAPATA", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-28T19:03"}, {"nombre": "L. BECERRA", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-26T19:05"}, {"nombre": "L. CARTER", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-29T13:23"}, {"nombre": "L. SAEZ", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-26T20:34"}, {"nombre": "L. VERGARA", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-28T18:03"}, {"nombre": "M. ARAVENA", "patente": "", "tipo_equipo": "Cortina", "ultima_descarga_base": "2026-12-28T12:55"}, {"nombre": "M. CACERES", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": "2026-12-26T17:58"}, {"nombre": "M. GONZALEZ", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": "2026-12-26T22:16"}, {"nombre": "M. PAZ", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": "2026-12-29T10:07"}, {"nombre": "M. RETAMAL", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": "2026-12-26T20:45"}, {"nombre": "M. RODRIGUEZ", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": "2026-12-26T16:37"}, {"nombre": "N. LARA", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": "2026-12-28T20:21"}, {"nombre": "P. GAJARDO", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": "2026-12-29T10:58"}, {"nombre": "R. FAUNDEZ", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": "2026-12-26T19:12"}, {"nombre": "R. GONZALEZ", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": null}, {"nombre": "R. LUNA", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": "2026-12-28T10:38"}, {"nombre": "R. RECABAL", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": "2026-12-26T21:12"}, {"nombre": "R. YAÑEZ", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": "2026-12-26T13:30"}, {"nombre": "V. BAHAMONDES", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": null}, {"nombre": "V. CID", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": null}, {"nombre": "V. ORELLANA", "patente": "", "tipo_equipo": "Plano", "ultima_descarga_base": "2026-12-28T21:06"}], "novedades": [{"id": "N-01", "conductor": "V. CID", "motivo": "Licencia Médica", "fecha_inicio": "2026-12-01", "fecha_fin": "2027-01-31", "detalle": "Licencia médica indefinida"}, {"id": "N-02", "conductor": "R. GONZALEZ", "motivo": "Vacaciones", "fecha_inicio": "2026-12-15", "fecha_fin": "2027-01-06", "detalle": "Vacaciones 15/12 al 06/01 (retoma jueves 07/01)"}, {"id": "N-03", "conductor": "V. BAHAMONDES", "motivo": "Vacaciones", "fecha_inicio": "2026-12-19", "fecha_fin": "2027-01-13", "detalle": "Vacaciones hasta 13 de enero"}, {"id": "N-04", "conductor": "G. NORAMBUENA", "motivo": "Licencia Médica", "fecha_inicio": "2026-12-23", "fecha_fin": "2027-01-03", "detalle": "Licencia médica 12 días"}, {"id": "N-05", "conductor": "M. CACERES", "motivo": "Avería / Taller", "fecha_inicio": "2026-12-29", "fecha_fin": "2026-12-30", "detalle": "En panne en ruta — traer con Alexis Castro"}, {"id": "N-06", "conductor": "P. GAJARDO", "motivo": "Vacaciones", "fecha_inicio": "2027-01-02", "fecha_fin": "2027-01-17", "detalle": "Vacaciones desde sábado 02/01"}, {"id": "N-07", "conductor": "C. BRAVO", "motivo": "Vacaciones", "fecha_inicio": "2027-01-08", "fecha_fin": "2027-01-23", "detalle": "Vacaciones desde 08 de enero"}], "viajes": [{"id": "V-261228-01", "fecha_programa": "2026-12-28", "turno": 1, "conductor": "C. ROTTIER", "ultima_descarga": "2026-12-23T14:39", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "00:40", "estado": "Cerrado", "llegada_destino": "2026-12-28T13:23", "tipo_retorno": "Retorna Vacío", "ruta_retorno": "N/A - Retorna Vacío", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261228-02", "fecha_programa": "2026-12-28", "turno": 2, "conductor": "J. LAGOS", "ultima_descarga": "2026-12-23T19:39", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "00:45", "estado": "Cerrado", "llegada_destino": "2026-12-28T11:27", "tipo_retorno": "Retorna Vacío", "ruta_retorno": "N/A - Retorna Vacío", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261228-03", "fecha_programa": "2026-12-28", "turno": 3, "conductor": "P. GAJARDO", "ultima_descarga": "2026-12-23T21:10", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "01:35", "estado": "Cerrado", "llegada_destino": "2026-12-28T16:08", "tipo_retorno": "Cargado", "ruta_retorno": "Polpaico - Mimbral", "hora_retorno": "", "llegada_base": "2026-12-29T10:58", "observaciones": ""}, {"id": "V-261228-04", "fecha_programa": "2026-12-28", "turno": 4, "conductor": "M. ARAVENA", "ultima_descarga": "2026-12-23T22:01", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "02:00", "estado": "Cerrado", "llegada_destino": "2026-12-28T12:55", "tipo_retorno": "Retorna Vacío", "ruta_retorno": "N/A - Retorna Vacío", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261228-05", "fecha_programa": "2026-12-28", "turno": 5, "conductor": "D. JELVEZ", "ultima_descarga": "2026-12-24T09:46", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "02:40", "estado": "Cerrado", "llegada_destino": "2026-12-28T14:01", "tipo_retorno": "Retorna Vacío", "ruta_retorno": "N/A - Retorna Vacío", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261228-06", "fecha_programa": "2026-12-28", "turno": 6, "conductor": "L. VERGARA", "ultima_descarga": "2026-12-24T11:16", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "03:35", "estado": "Cerrado", "llegada_destino": "2026-12-28T18:03", "tipo_retorno": "Retorna Vacío", "ruta_retorno": "N/A - Retorna Vacío", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261228-07", "fecha_programa": "2026-12-28", "turno": 7, "conductor": "C. GONZALEZ", "ultima_descarga": "2026-12-24T15:40", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "04:35", "estado": "Cerrado", "llegada_destino": "2026-12-28T17:00", "tipo_retorno": "Retorna Vacío", "ruta_retorno": "N/A - Retorna Vacío", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261228-08", "fecha_programa": "2026-12-28", "turno": 8, "conductor": "C. BRAVO", "ultima_descarga": "2026-12-26T12:10", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "06:00", "estado": "Cerrado", "llegada_destino": "2026-12-28T19:20", "tipo_retorno": "Cargado", "ruta_retorno": "Ulog SAI - Cartocor", "hora_retorno": "", "llegada_base": null, "observaciones": "ULOG-CARTOCOR | Tramo 2 (29/12): ULOG-CARTOCOR"}, {"id": "V-261228-09", "fecha_programa": "2026-12-28", "turno": 9, "conductor": "N. LARA", "ultima_descarga": "2026-12-26T12:36", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "08:00", "estado": "Cerrado", "llegada_destino": "2026-12-28T20:20", "tipo_retorno": "Retorna Vacío", "ruta_retorno": "N/A - Retorna Vacío", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261228-10", "fecha_programa": "2026-12-28", "turno": 10, "conductor": "A. SALAZAR", "ultima_descarga": "2026-12-26T13:25", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "08:35", "estado": "Cerrado", "llegada_destino": "2026-12-28T21:36", "tipo_retorno": "Retorna Vacío", "ruta_retorno": "N/A - Retorna Vacío", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261228-11", "fecha_programa": "2026-12-28", "turno": 11, "conductor": "R. YAÑEZ", "ultima_descarga": "2026-12-26T13:30", "tipo_servicio": "Adicional CMPC", "origen": "CMPC Maule", "destino": "Chimolsa (Pte Alto)", "zona": "STGO", "hora_salida": "", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261228-12", "fecha_programa": "2026-12-28", "turno": 12, "conductor": "M. PAZ", "ultima_descarga": "2026-12-26T16:13", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "Marinetti (Stgo)", "zona": "STGO", "hora_salida": "10:35", "estado": "Cerrado", "llegada_destino": "2026-12-29T10:07", "tipo_retorno": "Cargado", "ruta_retorno": "Aislante Nacional - Mimbral", "hora_retorno": "", "llegada_base": null, "observaciones": "AISLANTE NACIONAL-MIMBRAL"}, {"id": "V-261228-13", "fecha_programa": "2026-12-28", "turno": 13, "conductor": "D. HIGUERAS", "ultima_descarga": "2026-12-26T16:30", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "Marinetti (Stgo)", "zona": "STGO", "hora_salida": "", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261228-14", "fecha_programa": "2026-12-28", "turno": 14, "conductor": "F. GONZALEZ", "ultima_descarga": "2026-12-26T16:47", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "Marinetti (Stgo)", "zona": "STGO", "hora_salida": "10:45", "estado": "Cerrado", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261228-15", "fecha_programa": "2026-12-28", "turno": 15, "conductor": "C. QUIROZ", "ultima_descarga": "2026-12-26T17:15", "tipo_servicio": "Adicional CMPC", "origen": "CMPC Maule", "destino": "Chimolsa (Pte Alto)", "zona": "STGO", "hora_salida": "", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261228-16", "fecha_programa": "2026-12-28", "turno": 16, "conductor": "J. CARDENAS", "ultima_descarga": "2026-12-26T17:30", "tipo_servicio": "Reemplazo", "origen": "CMPC Maule", "destino": "Chimolsa (Pte Alto)", "zona": "STGO", "hora_salida": "10:30", "estado": "Cerrado", "llegada_destino": "2026-12-29T11:53", "tipo_retorno": "Cargado", "ruta_retorno": "MTS - Mimbral", "hora_retorno": "", "llegada_base": null, "observaciones": "carga hoy 10:30 (remplaza yañez | MTS-MIMBRAL"}, {"id": "V-261228-17", "fecha_programa": "2026-12-28", "turno": 17, "conductor": "A. VALDES", "ultima_descarga": "2026-12-26T17:47", "tipo_servicio": "Reemplazo", "origen": "CMPC Maule", "destino": "Chimolsa (Pte Alto)", "zona": "STGO", "hora_salida": "11:00", "estado": "Cerrado", "llegada_destino": "2026-12-29T10:40", "tipo_retorno": "Cargado", "ruta_retorno": "Knauf - Mimbral", "hora_retorno": "", "llegada_base": null, "observaciones": "carga hoy 11am (remplaza quiroz) | KNAUF-MIMBRAL"}, {"id": "V-261228-18", "fecha_programa": "2026-12-28", "turno": 18, "conductor": "M. RODRIGUEZ", "ultima_descarga": "2026-12-26T16:37", "tipo_servicio": "Adicional CMPC", "origen": "CMPC Maule", "destino": "La Selecta", "zona": "STGO", "hora_salida": "22:00", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-01", "fecha_programa": "2026-12-29", "turno": 1, "conductor": "L. CARTER", "ultima_descarga": "2026-12-26T12:48", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "00:45", "estado": "En Retorno", "llegada_destino": "2026-12-29T13:23", "tipo_retorno": "Cargado", "ruta_retorno": "Soprocal - Chillán", "hora_retorno": "", "llegada_base": null, "observaciones": "SOPROCAL-CHILLAN"}, {"id": "V-261229-02", "fecha_programa": "2026-12-29", "turno": 2, "conductor": "M. CACERES", "ultima_descarga": "2026-12-26T17:58", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "02:00", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": "AVERÍA: Traer con Alexis Castro en panne"}, {"id": "V-261229-03", "fecha_programa": "2026-12-29", "turno": 3, "conductor": "L. BECERRA", "ultima_descarga": "2026-12-26T19:05", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "02:05", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-04", "fecha_programa": "2026-12-29", "turno": 4, "conductor": "R. FAUNDEZ", "ultima_descarga": "2026-12-26T19:12", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "02:35", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-05", "fecha_programa": "2026-12-29", "turno": 5, "conductor": "A. JAQUE", "ultima_descarga": "2026-12-26T20:21", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "03:00", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-06", "fecha_programa": "2026-12-29", "turno": 6, "conductor": "L. SAEZ", "ultima_descarga": "2026-12-26T20:34", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "03:40", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-07", "fecha_programa": "2026-12-29", "turno": 7, "conductor": "M. RETAMAL", "ultima_descarga": "2026-12-26T20:45", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "05:00", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-08", "fecha_programa": "2026-12-29", "turno": 8, "conductor": "R. RECABAL", "ultima_descarga": "2026-12-26T21:12", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "05:35", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-09", "fecha_programa": "2026-12-29", "turno": 9, "conductor": "E. MORALES", "ultima_descarga": "2026-12-26T21:22", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "05:40", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-10", "fecha_programa": "2026-12-29", "turno": 10, "conductor": "M. GONZALEZ", "ultima_descarga": "2026-12-26T22:16", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "06:00", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-11", "fecha_programa": "2026-12-29", "turno": 11, "conductor": "D. ROMERO", "ultima_descarga": "2026-12-28T09:11", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "Valparaíso", "zona": "VALPO", "hora_salida": "06:35", "estado": "En Ruta Ida", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-12", "fecha_programa": "2026-12-29", "turno": 12, "conductor": "R. LUNA", "ultima_descarga": "2026-12-28T10:38", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "Valparaíso", "zona": "VALPO", "hora_salida": "06:40", "estado": "En Ruta Ida", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-13", "fecha_programa": "2026-12-29", "turno": 13, "conductor": "J. LAGOS", "ultima_descarga": "2026-12-28T11:27", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "Valparaíso", "zona": "VALPO", "hora_salida": "08:00", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-14", "fecha_programa": "2026-12-29", "turno": 14, "conductor": "M. ARAVENA", "ultima_descarga": "2026-12-28T12:55", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "San Antonio DYC", "zona": "SAI", "hora_salida": "08:35", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-15", "fecha_programa": "2026-12-29", "turno": 15, "conductor": "C. ROTTIER", "ultima_descarga": "2026-12-28T13:23", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "Marinetti (Stgo)", "zona": "STGO", "hora_salida": "09:35", "estado": "Por Descargar", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-16", "fecha_programa": "2026-12-29", "turno": 16, "conductor": "F. GONZALEZ", "ultima_descarga": "2026-12-29T11:21", "tipo_servicio": "Adicional CMPC", "origen": "CMPC Maule", "destino": "Valparaíso", "zona": "VALPO", "hora_salida": "", "estado": "Programado", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261229-17", "fecha_programa": "2026-12-29", "turno": 17, "conductor": "C. GONZALEZ", "ultima_descarga": "2026-12-28T17:00", "tipo_servicio": "Otro Cliente", "origen": "Base Mimbral (San Javier)", "destino": "Mercado Libre (Stgo)", "zona": "STGO", "hora_salida": "", "estado": "En Carga", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261230-01", "fecha_programa": "2026-12-30", "turno": 1, "conductor": "D. JELVEZ", "ultima_descarga": "2026-12-28T14:01", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "", "zona": "", "hora_salida": "", "estado": "Programado", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261230-02", "fecha_programa": "2026-12-30", "turno": 2, "conductor": "L. VERGARA", "ultima_descarga": "2026-12-28T18:03", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "", "zona": "", "hora_salida": "", "estado": "Programado", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261230-03", "fecha_programa": "2026-12-30", "turno": 3, "conductor": "J. ZAPATA", "ultima_descarga": "2026-12-28T19:03", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "", "zona": "", "hora_salida": "", "estado": "Programado", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261230-04", "fecha_programa": "2026-12-30", "turno": 4, "conductor": "N. LARA", "ultima_descarga": "2026-12-28T20:21", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "", "zona": "", "hora_salida": "", "estado": "Programado", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261230-05", "fecha_programa": "2026-12-30", "turno": 5, "conductor": "V. ORELLANA", "ultima_descarga": "2026-12-28T21:06", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "", "zona": "", "hora_salida": "", "estado": "Programado", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261230-06", "fecha_programa": "2026-12-30", "turno": 6, "conductor": "A. SALAZAR", "ultima_descarga": "2026-12-28T21:37", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "", "zona": "", "hora_salida": "", "estado": "Programado", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261230-07", "fecha_programa": "2026-12-30", "turno": 7, "conductor": "J. LARA", "ultima_descarga": "2026-12-29T08:14", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "", "zona": "", "hora_salida": "", "estado": "Programado", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261230-08", "fecha_programa": "2026-12-30", "turno": 8, "conductor": "J. BENAVIDES", "ultima_descarga": "2026-12-29T10:11", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "", "zona": "", "hora_salida": "", "estado": "Programado", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": ""}, {"id": "V-261230-09", "fecha_programa": "2026-12-30", "turno": 9, "conductor": "P. GAJARDO", "ultima_descarga": "2026-12-29T10:58", "tipo_servicio": "Regular CMPC", "origen": "CMPC Maule", "destino": "", "zona": "", "hora_salida": "", "estado": "Programado", "llegada_destino": null, "tipo_retorno": "Pendiente Asignar", "ruta_retorno": "", "hora_retorno": "", "llegada_base": null, "observaciones": "Sale a vacaciones sábado 02/01"}], "bolsa": [{"id": "R-261228-01", "fecha": "2026-12-28", "zona": "STGO", "cliente_ruta": "MTS - Mimbral", "cupos": 1, "detalle": "MTS"}, {"id": "R-261228-02", "fecha": "2026-12-28", "zona": "STGO", "cliente_ruta": "Carga Aeropuerto - San Fernando", "cupos": 1, "detalle": "CARGA AEROPUERTO-SAN FERNANDO"}, {"id": "R-261228-03", "fecha": "2026-12-28", "zona": "STGO", "cliente_ruta": "Codelpa - Mimbral", "cupos": 1, "detalle": "1 CODELPA"}, {"id": "R-261228-04", "fecha": "2026-12-28", "zona": "STGO", "cliente_ruta": "Sitio Sandro - Mimbral", "cupos": 1, "detalle": "SITIO SANDRO - MIMBRAL"}, {"id": "R-261228-05", "fecha": "2026-12-28", "zona": "STGO", "cliente_ruta": "Polpaico - Mimbral", "cupos": 2, "detalle": "(2) POLPAICO"}, {"id": "R-261228-06", "fecha": "2026-12-28", "zona": "STGO", "cliente_ruta": "Adicional DYC San Bernardo - Stgo", "cupos": 1, "detalle": "1 ADICIONAL DYC SN BERNARDO A STGO"}, {"id": "R-261229-01", "fecha": "2026-12-29", "zona": "SAI", "cliente_ruta": "Ulog SAI - Cartocor", "cupos": 1, "detalle": "ULOG SAI - CARTOCOR"}, {"id": "R-261229-02", "fecha": "2026-12-29", "zona": "STGO", "cliente_ruta": "Cortina Sitio - Mimbral", "cupos": 1, "detalle": "CORTINA SITIO - MIMBRAL"}, {"id": "R-261229-03", "fecha": "2026-12-29", "zona": "STGO", "cliente_ruta": "Aislante Nacional - Mimbral", "cupos": 1, "detalle": "AISLANTE NACIONAL"}, {"id": "R-261229-04", "fecha": "2026-12-29", "zona": "STGO", "cliente_ruta": "Knauf - Mimbral", "cupos": 1, "detalle": "KNAUF-MIMBRAL"}, {"id": "R-261229-05", "fecha": "2026-12-29", "zona": "STGO", "cliente_ruta": "Soprocal - Chillán", "cupos": 1, "detalle": "(1) SOPRACAL"}, {"id": "R-261229-06", "fecha": "2026-12-29", "zona": "STGO", "cliente_ruta": "MTS - Mimbral", "cupos": 1, "detalle": "MTS"}, {"id": "R-261229-07", "fecha": "2026-12-29", "zona": "SAI", "cliente_ruta": "Enlace Valparaíso - DYC SAI (CMPC)", "cupos": 1, "detalle": "AD VALPARAISO-DYC SAI"}, {"id": "R-261229-08", "fecha": "2026-12-29", "zona": "STGO", "cliente_ruta": "Sitio Sandro - Mimbral", "cupos": 1, "detalle": "SITIO SANDRO-MIMBRAL"}]};
+
+let sbClient = null;
+let sbRealtime = null;
+let isCloud = false;
+let selectedDate = "2026-12-29";
+let currentTab = "pizarra";
+
+let state = {
+  conductores: [],
+  viajes: [],
+  novedades: [],
+  bolsa: []
+};
+
+const DIAS_ES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const MESES_ES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+
+// =============================================================================
+// UTILIDADES DE FECHA Y FORMATO
+// =============================================================================
+function toast(msg, type = "ok") {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "toast show " + type;
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+}
+
+function toLocalInputDT(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso).slice(0, 16);
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function fromLocalInputDT(val) {
+  if (!val || !val.trim()) return null;
+  // Append Chile offset (-03:00) so PostgreSQL TIMESTAMPTZ stores exact local hour
+  return val.length === 16 ? val + ":00-03:00" : val;
+}
+
+function fmtShortDT(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso).slice(5, 16).replace("T", " ");
+  const pad = n => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}/${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function parseDateSafe(ymd) {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function formatYMD(dt) {
+  const pad = n => String(n).padStart(2, "0");
+  return `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
+}
+
+function setConnUI(mode, text) {
+  const badge = document.getElementById("conn-badge");
+  const txt = document.getElementById("conn-text");
+  const banner = document.getElementById("setup-banner");
+  badge.className = "badge-conn " + mode;
+  txt.textContent = text;
+  banner.classList.toggle("hidden", mode === "online");
+}
+
+// =============================================================================
+// INICIALIZACIÓN Y CONEXIÓN SUPABASE
+// =============================================================================
+async function initApp() {
+  document.getElementById("date-picker").value = selectedDate;
+  updateDayLabel();
+
+  const savedUrl = localStorage.getItem(LS_SB_URL) || DEFAULT_SB_URL;
+  const savedKey = localStorage.getItem(LS_SB_KEY) || "";
+  document.getElementById("sb-url").value = savedUrl;
+  document.getElementById("sb-key").value = savedKey;
+
+  if (savedUrl && savedKey && window.supabase) {
+    const ok = await connectSupabase(savedUrl, savedKey, false);
+    if (ok) return;
+  }
+  loadLocalFallback();
+}
+
+function loadLocalFallback() {
+  isCloud = false;
+  setConnUI("offline", "Modo Local (Sin Supabase)");
+  try {
+    const raw = localStorage.getItem(LS_LOCAL_DB);
+    if (raw) {
+      state = JSON.parse(raw);
+    } else {
+      state = JSON.parse(JSON.stringify(FALLBACK_SEED));
+      persistLocal();
+    }
+  } catch (e) {
+    state = JSON.parse(JSON.stringify(FALLBACK_SEED));
+  }
+  renderAll();
+}
+
+function persistLocal() {
+  try { localStorage.setItem(LS_LOCAL_DB, JSON.stringify(state)); } catch (e) {}
+}
+
+async function connectSupabase(url, key, showFeedback = true) {
+  try {
+    setConnUI("syncing", "Conectando a Supabase...");
+    sbClient = window.supabase.createClient(url.trim(), key.trim());
+    // Test connection
+    const { error: pingErr } = await sbClient.from("conductores").select("nombre").limit(1);
+    if (pingErr) throw pingErr;
+
+    isCloud = true;
+    localStorage.setItem(LS_SB_URL, url.trim());
+    localStorage.setItem(LS_SB_KEY, key.trim());
+    await fetchAllFromSupabase();
+    subscribeRealtime();
+    setConnUI("online", "Supabase Conectado (En Vivo)");
+    if (showFeedback) toast("Conectado a Supabase en tiempo real", "ok");
+    return true;
+  } catch (err) {
+    console.error("Supabase error:", err);
+    isCloud = false;
+    sbClient = null;
+    setConnUI("offline", "Error de conexión");
+    if (showFeedback) {
+      document.getElementById("sb-status-msg").style.color = "#9b1c1c";
+      document.getElementById("sb-status-msg").textContent = "Error: " + (err.message || "Verifica URL, clave pública anon y que ejecutaste el SQL.");
+      toast("No se pudo conectar a Supabase", "err");
+    }
+    return false;
+  }
+}
+
+async function fetchAllFromSupabase() {
+  if (!sbClient) return;
+  setConnUI("syncing", "Sincronizando...");
+  const [rC, rV, rN, rB] = await Promise.all([
+    sbClient.from("conductores").select("*").order("nombre", { ascending: true }).limit(200),
+    sbClient.from("viajes").select("*").order("fecha_programa", { ascending: true }).order("turno", { ascending: true }).limit(5000),
+    sbClient.from("novedades").select("*").order("fecha_inicio", { ascending: false }).limit(1000),
+    sbClient.from("bolsa_retornos").select("*").order("fecha", { ascending: false }).limit(2000),
+  ]);
+  if (rC.error) throw rC.error;
+  if (rV.error) throw rV.error;
+  if (rN.error) throw rN.error;
+  if (rB.error) throw rB.error;
+
+  state.conductores = rC.data || [];
+  state.viajes = rV.data || [];
+  state.novedades = rN.data || [];
+  state.bolsa = rB.data || [];
+  setConnUI("online", "Supabase Conectado (En Vivo)");
+  renderAll();
+}
+
+function subscribeRealtime() {
+  if (!sbClient) return;
+  if (sbRealtime) {
+    try { sbClient.removeChannel(sbRealtime); } catch (e) {}
+  }
+  let reloadDebounce = null;
+  const triggerReload = () => {
+    clearTimeout(reloadDebounce);
+    reloadDebounce = setTimeout(() => {
+      fetchAllFromSupabase().catch(console.error);
+    }, 450);
+  };
+  sbRealtime = sbClient
+    .channel("mimbral-cmpc-live")
+    .on("postgres_changes", { event: "*", schema: "public", table: "conductores" }, triggerReload)
+    .on("postgres_changes", { event: "*", schema: "public", table: "viajes" }, triggerReload)
+    .on("postgres_changes", { event: "*", schema: "public", table: "novedades" }, triggerReload)
+    .on("postgres_changes", { event: "*", schema: "public", table: "bolsa_retornos" }, triggerReload)
+    .subscribe();
+}
+
+async function refreshFromCloud() {
+  if (!isCloud || !sbClient) {
+    openSupabaseModal();
+    return;
+  }
+  try {
+    await fetchAllFromSupabase();
+    toast("Datos actualizados desde la nube", "ok");
+  } catch (e) {
+    toast("Error al sincronizar: " + e.message, "err");
+  }
+}
+
+function openSupabaseModal() {
+  document.getElementById("sb-status-msg").textContent = isCloud ? "✓ Actualmente conectado a Supabase." : "";
+  document.getElementById("sb-status-msg").style.color = "#03543f";
+  document.getElementById("modal-supabase").classList.add("open");
+}
+
+async function saveAndConnectSupabase() {
+  const url = document.getElementById("sb-url").value.trim();
+  const key = document.getElementById("sb-key").value.trim();
+  const msgEl = document.getElementById("sb-status-msg");
+  if (!url || !key) {
+    msgEl.style.color = "#9b1c1c";
+    msgEl.textContent = "Debes ingresar tanto la Project URL como tu clave pública.";
+    return;
+  }
+  msgEl.style.color = "#1e429f";
+  msgEl.textContent = "Probando conexión...";
+  const ok = await connectSupabase(url, key, true);
+  if (ok) closeModal("modal-supabase");
+}
+
+function disconnectSupabase() {
+  localStorage.removeItem(LS_SB_KEY);
+  if (sbClient && sbRealtime) {
+    try { sbClient.removeChannel(sbRealtime); } catch (e) {}
+  }
+  sbClient = null;
+  sbRealtime = null;
+  closeModal("modal-supabase");
+  loadLocalFallback();
+  toast("Cambiado a Modo Local", "ok");
+}
+
+// =============================================================================
+// NAVEGACIÓN DE FECHAS Y PESTAÑAS
+// =============================================================================
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".view-section").forEach(s => s.classList.remove("active"));
+  document.getElementById("view-" + tab).classList.add("active");
+  renderAll();
+}
+
+function updateDayLabel() {
+  const dt = parseDateSafe(selectedDate);
+  document.getElementById("day-name-label").textContent =
+    `${DIAS_ES[dt.getDay()]} ${dt.getDate()} de ${MESES_ES[dt.getMonth()]} ${dt.getFullYear()}`;
+}
+
+function onDateChange() {
+  const v = document.getElementById("date-picker").value;
+  if (!v) return;
+  selectedDate = v;
+  updateDayLabel();
+  renderBoard();
+}
+
+function shiftDate(days) {
+  const dt = parseDateSafe(selectedDate);
+  dt.setDate(dt.getDate() + days);
+  selectedDate = formatYMD(dt);
+  document.getElementById("date-picker").value = selectedDate;
+  updateDayLabel();
+  renderBoard();
+}
+
+function setSpecificDate(ymd) {
+  selectedDate = ymd;
+  document.getElementById("date-picker").value = ymd;
+  updateDayLabel();
+  renderBoard();
+}
+
+function goToday() {
+  const now = new Date();
+  setSpecificDate(formatYMD(now));
+}
+
+// =============================================================================
+// LÓGICA DE CÁLCULO AUTOMÁTICO (FIFO, TRÁNSITO, NOVEDADES)
+// =============================================================================
+function getConductorMap() {
+  const map = {};
+  state.conductores.forEach(c => { map[c.nombre] = c; });
+  return map;
+}
+
+function getActiveNovedades(ymd) {
+  return state.novedades.filter(n => n.fecha_inicio <= ymd && n.fecha_fin >= ymd);
+}
+
+function getOpenTransitTrips(ymd) {
+  const openStates = new Set(["En Carga", "En Ruta Ida", "Por Descargar", "En Retorno", "Avería"]);
+  return state.viajes
+    .filter(v => v.fecha_programa <= ymd && openStates.has(v.estado))
+    .sort((a, b) => a.fecha_programa.localeCompare(b.fecha_programa) || a.turno - b.turno);
+}
+
+function getLastDischargeForDriver(nombre, upToDate) {
+  // Check closed trips up to date
+  let latest = null;
+  for (const v of state.viajes) {
+    if (v.conductor !== nombre || v.fecha_programa > upToDate) continue;
+    const candidate = v.llegada_base || v.llegada_destino;
+    if (candidate) {
+      const ts = new Date(candidate).getTime();
+      if (!isNaN(ts) && (latest === null || ts > latest.ts)) {
+        latest = { ts, iso: candidate };
+      }
+    }
+  }
+  const c = getConductorMap()[nombre];
+  if (c && c.ultima_descarga_base) {
+    const ts = new Date(c.ultima_descarga_base).getTime();
+    if (!isNaN(ts) && (latest === null || ts > latest.ts)) {
+      latest = { ts, iso: c.ultima_descarga_base };
+    }
+  }
+  return latest;
+}
+
+function computeFifoQueue(ymd) {
+  const novSet = new Set(getActiveNovedades(ymd).map(n => n.conductor));
+  const dayTripsSet = new Set(state.viajes.filter(v => v.fecha_programa === ymd && v.estado !== "Cancelado").map(v => v.conductor));
+  const transitSet = new Set(getOpenTransitTrips(ymd).map(v => v.conductor));
+
+  const avail = [];
+  for (const c of state.conductores) {
+    if (c.activo === false) continue;
+    if (novSet.has(c.nombre) || dayTripsSet.has(c.nombre) || transitSet.has(c.nombre)) continue;
+    const last = getLastDischargeForDriver(c.nombre, ymd);
+    avail.push({
+      conductor: c.nombre,
+      patente: c.patente || "",
+      tipo_equipo: c.tipo_equipo || "",
+      lastIso: last ? last.iso : null,
+      lastTs: last ? last.ts : 0
+    });
+  }
+  avail.sort((a, b) => a.lastTs - b.lastTs || a.conductor.localeCompare(b.conductor));
+  return avail;
+}
+
+// =============================================================================
+// RENDERIZADO PRINCIPAL
+// =============================================================================
+function renderAll() {
+  renderBoard();
+  if (currentTab === "flota") renderFlota();
+  if (currentTab === "novedades") renderAllNovedades();
+  if (currentTab === "resumen") renderResumen();
+}
+
+function estadoPill(est) {
+  if (est === "Cerrado") return `<span class="pill pill-ok">${est}</span>`;
+  if (est === "Por Descargar") return `<span class="pill pill-warn">${est}</span>`;
+  if (est === "Avería" || est === "Cancelado") return `<span class="pill pill-err">${est}</span>`;
+  if (est === "En Ruta Ida" || est === "En Retorno" || est === "En Carga") return `<span class="pill pill-info">${est}</span>`;
+  return `<span class="pill pill-neut">${est || "Programado"}</span>`;
+}
+
+function retornoPill(tr) {
+  if (tr === "Cargado") return `<span class="pill pill-ok">Cargado</span>`;
+  if (tr === "Retorna Vacío") return `<span class="pill pill-err">Retorna Vacío</span>`;
+  if (tr === "Pendiente Asignar") return `<span class="pill pill-warn">Pendiente</span>`;
+  if (tr === "Guarda en Zona") return `<span class="pill pill-info">Guarda Zona</span>`;
+  return `<span class="pill pill-neut">${tr || "—"}</span>`;
+}
+
+function renderBoard() {
+  const cMap = getConductorMap();
+  const dayTripsAll = state.viajes
+    .filter(v => v.fecha_programa === selectedDate)
+    .sort((a, b) => (a.turno || 0) - (b.turno || 0));
+
+  const execTrips = dayTripsAll.filter(v => v.estado !== "Cancelado");
+  const cargados = execTrips.filter(v => v.tipo_retorno === "Cargado").length;
+  const vacios = execTrips.filter(v => v.tipo_retorno === "Retorna Vacío").length;
+  const definidos = cargados + vacios;
+  const pctVacio = definidos ? ((vacios / definidos) * 100).toFixed(1) + "%" : "—";
+  const pctCarg = definidos ? ((cargados / definidos) * 100).toFixed(1) + "%" : "—";
+  const pctMeta = Math.round((execTrips.length / 15) * 100);
+
+  const fifo = computeFifoQueue(selectedDate);
+  const transit = getOpenTransitTrips(selectedDate);
+  const activeNovs = getActiveNovedades(selectedDate);
+  const dayBolsa = state.bolsa.filter(b => b.fecha === selectedDate);
+
+  // KPIs
+  document.getElementById("kpi-grid").innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-lbl">Despachos del Día</div>
+      <div class="kpi-val">${execTrips.length} <span style="font-size:13px;font-weight:400;color:var(--muted);">/ 15 meta</span></div>
+      <div class="kpi-sub">Cumplimiento: <strong>${pctMeta}%</strong></div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#03543f;">
+      <div class="kpi-lbl">Retornos Cargados</div>
+      <div class="kpi-val" style="color:#03543f;">${cargados}</div>
+      <div class="kpi-sub">Tasa carga (s/def.): <strong>${pctCarg}</strong></div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#9b1c1c;">
+      <div class="kpi-lbl">Retornos Vacíos</div>
+      <div class="kpi-val" style="color:#9b1c1c;">${vacios}</div>
+      <div class="kpi-sub">Tasa vacío: <strong>${pctVacio}</strong> · Pend: ${execTrips.length - definidos}</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#1e429f;">
+      <div class="kpi-lbl">Cola FIFO Disponibles</div>
+      <div class="kpi-val">${fifo.length}</div>
+      <div class="kpi-sub">Tránsito activo: <strong>${transit.length}</strong></div>
+    </div>
+    <div class="kpi-card" style="border-left-color:#92400e;">
+      <div class="kpi-lbl">Permisos / Averías Hoy</div>
+      <div class="kpi-val">${activeNovs.length}</div>
+      <div class="kpi-sub">Flota activa: <strong>${state.conductores.filter(c=>c.activo!==false).length}</strong> equipos</div>
+    </div>
+  `;
+
+  // Apply table filters
+  const q = (document.getElementById("filter-search").value || "").toLowerCase().trim();
+  const fZ = document.getElementById("filter-zona").value;
+  const fE = document.getElementById("filter-estado").value;
+  const fR = document.getElementById("filter-retorno").value;
+
+  const filtered = dayTripsAll.filter(v => {
+    const pat = (cMap[v.conductor]?.patente || "").toLowerCase();
+    if (q && !(v.conductor.toLowerCase().includes(q) || pat.includes(q) || (v.destino||"").toLowerCase().includes(q) || (v.ruta_retorno||"").toLowerCase().includes(q) || (v.observaciones||"").toLowerCase().includes(q))) return false;
+    if (fZ && v.zona !== fZ) return false;
+    if (fE && v.estado !== fE) return false;
+    if (fR && v.tipo_retorno !== fR) return false;
+    return true;
+  });
+
+  document.getElementById("hdr-trip-count").textContent = filtered.length;
+  const tbody = document.getElementById("trips-tbody");
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="9" class="empty-msg">No hay viajes registrados para el ${selectedDate}. Usa "+ Nuevo Viaje" o haz clic en "+ Programar" en la Cola FIFO.</td></tr>`;
+  } else {
+    tbody.innerHTML = filtered.map(v => {
+      const cInfo = cMap[v.conductor] || {};
+      const patBadge = cInfo.patente ? `<span class="mono" style="color:var(--muted);">${cInfo.patente}</span>` : `<span class="small-muted">${cInfo.tipo_equipo || ""}</span>`;
+      const obsHtml = v.observaciones ? `<span class="small-muted" title="${escapeHtml(v.observaciones)}">📝 ${escapeHtml(v.observaciones.slice(0, 48))}${v.observaciones.length > 48 ? "…" : ""}</span>` : "";
+      return `
+        <tr>
+          <td class="mono"><strong>${v.turno}</strong></td>
+          <td><strong>${escapeHtml(v.conductor)}</strong><br/>${patBadge}</td>
+          <td>${escapeHtml(v.origen || "CMPC Maule")}<span class="small-muted">${v.hora_salida ? "⏱ " + v.hora_salida : "Sin hora"} · ${escapeHtml(v.tipo_servicio || "")}</span></td>
+          <td><strong>${escapeHtml(v.destino || "Por asignar")}</strong><span class="small-muted">${v.zona ? "Zona " + v.zona : ""}</span></td>
+          <td class="mono">${fmtShortDT(v.llegada_destino)}</td>
+          <td>${retornoPill(v.tipo_retorno)}<span class="small-muted">${escapeHtml(v.ruta_retorno || "")} ${v.hora_retorno ? "(" + v.hora_retorno + ")" : ""}</span>${obsHtml}</td>
+          <td class="mono">${fmtShortDT(v.llegada_base)}</td>
+          <td>${estadoPill(v.estado)}</td>
+          <td style="text-align:right; white-space:nowrap;">
+            <button class="btn-sm" onclick="openTripModal('${v.id}')">Editar</button>
+            <button class="btn-sm btn-danger" onclick="deleteTrip('${v.id}')" title="Eliminar">✕</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  // Cola FIFO
+  document.getElementById("hdr-fifo-count").textContent = fifo.length;
+  const fifoEl = document.getElementById("fifo-list");
+  if (!fifo.length) {
+    fifoEl.innerHTML = `<div class="empty-msg">Sin conductores disponibles en base para esta fecha.</div>`;
+  } else {
+    fifoEl.innerHTML = fifo.map((f, idx) => `
+      <div class="side-item">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="fifo-num">${idx + 1}</span>
+          <div>
+            <strong>${escapeHtml(f.conductor)}</strong> ${f.patente ? `<span class="mono" style="color:var(--muted);">(${f.patente})</span>` : ""}
+            <span class="small-muted">Últ. descarga: ${fmtShortDT(f.lastIso)} · ${escapeHtml(f.tipo_equipo)}</span>
+          </div>
+        </div>
+        <button class="btn-sm btn-dark" onclick="programFromFifo('${escapeJs(f.conductor)}','${f.lastIso || ""}')">+ Programar</button>
+      </div>
+    `).join("");
+  }
+
+  // Tránsito Activo
+  document.getElementById("hdr-transit-count").textContent = transit.length;
+  const trEl = document.getElementById("transit-list");
+  if (!transit.length) {
+    trEl.innerHTML = `<div class="empty-msg">Sin viajes pendientes de descarga o retorno.</div>`;
+  } else {
+    trEl.innerHTML = transit.map(v => `
+      <div class="side-item">
+        <div>
+          <strong>${escapeHtml(v.conductor)}</strong> ${estadoPill(v.estado)}
+          <span class="small-muted">${v.fecha_programa.slice(5)} · ${escapeHtml(v.destino || "—")} (${v.zona || "—"})</span>
+        </div>
+        <button class="btn-sm btn-ok" onclick="openTripModal('${v.id}')">Cerrar / Ret.</button>
+      </div>
+    `).join("");
+  }
+
+  // Novedades vigentes hoy
+  document.getElementById("hdr-nov-count").textContent = activeNovs.length;
+  const novEl = document.getElementById("nov-day-list");
+  if (!activeNovs.length) {
+    novEl.innerHTML = `<div class="empty-msg">Sin permisos, licencias ni averías vigentes hoy.</div>`;
+  } else {
+    novEl.innerHTML = activeNovs.map(n => `
+      <div class="side-item">
+        <div>
+          <strong>${escapeHtml(n.conductor)}</strong>
+          <span class="pill ${n.motivo.includes("Licencia") || n.motivo.includes("Avería") ? "pill-err" : "pill-warn"}">${escapeHtml(n.motivo)}</span>
+          <span class="small-muted">${n.fecha_inicio.slice(5)} al ${n.fecha_fin.slice(5)} · ${escapeHtml(n.detalle || "")}</span>
+        </div>
+        <button class="btn-sm btn-danger" onclick="deleteNovedad('${n.id}')">✕</button>
+      </div>
+    `).join("");
+  }
+
+  // Bolsa de Retornos
+  const totalCupos = dayBolsa.reduce((acc, b) => acc + Number(b.cupos || 0), 0);
+  document.getElementById("hdr-bolsa-count").textContent = totalCupos;
+  const bTbody = document.getElementById("bolsa-tbody");
+  if (!dayBolsa.length) {
+    bTbody.innerHTML = `<tr><td colspan="8" class="empty-msg">Sin ofertas de retorno registradas para el ${selectedDate}.</td></tr>`;
+  } else {
+    bTbody.innerHTML = dayBolsa.map(b => {
+      const asignados = execTrips.filter(v => (v.ruta_retorno || "").toLowerCase() === (b.cliente_ruta || "").toLowerCase()).length;
+      const pend = Math.max(0, Number(b.cupos || 1) - asignados);
+      const st = asignados >= Number(b.cupos || 1) ? `<span class="pill pill-ok">Cubierto</span>` : (asignados > 0 ? `<span class="pill pill-warn">Parcial</span>` : `<span class="pill pill-err">Pendiente</span>`);
+      return `
+        <tr>
+          <td><strong>${escapeHtml(b.zona)}</strong></td>
+          <td><strong>${escapeHtml(b.cliente_ruta)}</strong></td>
+          <td style="text-align:center;">${b.cupos}</td>
+          <td style="text-align:center;">${asignados}</td>
+          <td style="text-align:center;"><strong>${pend}</strong></td>
+          <td>${st}</td>
+          <td class="small-muted" style="font-size:11.5px;">${escapeHtml(b.detalle || "")}</td>
+          <td style="text-align:right;"><button class="btn-sm btn-danger" onclick="deleteBolsa('${b.id}')">✕</button></td>
+        </tr>
+      `;
+    }).join("");
+  }
+}
+
+// =============================================================================
+// VISTA FLOTA, NOVEDADES Y RESUMEN MENSUAL
+// =============================================================================
+function renderFlota() {
+  document.getElementById("hdr-flota-count").textContent = state.conductores.length;
+  const tripCountByDrv = {};
+  state.viajes.forEach(v => {
+    if (v.estado !== "Cancelado") tripCountByDrv[v.conductor] = (tripCountByDrv[v.conductor] || 0) + 1;
+  });
+  document.getElementById("flota-tbody").innerHTML = state.conductores.map((c, idx) => `
+    <tr>
+      <td class="mono">${idx + 1}</td>
+      <td><strong>${escapeHtml(c.nombre)}</strong></td>
+      <td><input type="text" id="fl-pat-${idx}" value="${escapeHtml(c.patente || "")}" placeholder="ABCD-12" style="width:110px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;text-transform:uppercase;" /></td>
+      <td>
+        <select id="fl-tip-${idx}" style="padding:4px 6px;border:1px solid var(--border);border-radius:4px;">
+          <option value="Cortina" ${c.tipo_equipo === "Cortina" ? "selected" : ""}>Cortina</option>
+          <option value="Plano" ${c.tipo_equipo === "Plano" ? "selected" : ""}>Plano</option>
+        </select>
+      </td>
+      <td><input type="datetime-local" id="fl-ud-${idx}" value="${toLocalInputDT(c.ultima_descarga_base)}" style="padding:4px 6px;border:1px solid var(--border);border-radius:4px;" /></td>
+      <td><input type="checkbox" id="fl-act-${idx}" ${c.activo !== false ? "checked" : ""} /></td>
+      <td class="mono">${tripCountByDrv[c.nombre] || 0}</td>
+      <td style="text-align:right;"><button class="btn-sm btn-ok" onclick="saveConductorRow(${idx})">Guardar</button></td>
+    </tr>
+  `).join("");
+}
+
+function renderAllNovedades() {
+  const list = [...state.novedades].sort((a, b) => b.fecha_inicio.localeCompare(a.fecha_inicio));
+  const tb = document.getElementById("novedades-all-tbody");
+  if (!list.length) {
+    tb.innerHTML = `<tr><td colspan="6" class="empty-msg">No hay novedades registradas.</td></tr>`;
+    return;
+  }
+  tb.innerHTML = list.map(n => `
+    <tr>
+      <td><strong>${escapeHtml(n.conductor)}</strong></td>
+      <td><span class="pill ${n.motivo.includes("Licencia") || n.motivo.includes("Avería") ? "pill-err" : "pill-warn"}">${escapeHtml(n.motivo)}</span></td>
+      <td class="mono">${n.fecha_inicio}</td>
+      <td class="mono">${n.fecha_fin}</td>
+      <td>${escapeHtml(n.detalle || "")}</td>
+      <td style="text-align:right;"><button class="btn-sm btn-danger" onclick="deleteNovedad('${n.id}')">Eliminar</button></td>
+    </tr>
+  `).join("");
+}
+
+function renderResumen() {
+  const byMonth = {};
+  for (const v of state.viajes) {
+    if (v.estado === "Cancelado") continue;
+    const ym = (v.fecha_programa || "").slice(0, 7);
+    if (!ym) continue;
+    if (!byMonth[ym]) byMonth[ym] = { days: new Set(), total: 0, carg: 0, vac: 0, sai: 0, cor: 0, stgo: 0, valpo: 0 };
+    const b = byMonth[ym];
+    b.days.add(v.fecha_programa);
+    b.total++;
+    if (v.tipo_retorno === "Cargado") b.carg++;
+    if (v.tipo_retorno === "Retorna Vacío") b.vac++;
+    if (v.zona === "SAI") b.sai++;
+    else if (v.zona === "CORONEL") b.cor++;
+    else if (v.zona === "STGO") b.stgo++;
+    else if (v.zona === "VALPO") b.valpo++;
+  }
+  const keys = Object.keys(byMonth).sort();
+  const tb = document.getElementById("resumen-tbody");
+  if (!keys.length) {
+    tb.innerHTML = `<tr><td colspan="11" class="empty-msg">Sin viajes registrados aún.</td></tr>`;
+    return;
+  }
+  tb.innerHTML = keys.map(ym => {
+    const b = byMonth[ym];
+    const dCount = b.days.size || 1;
+    const def = b.carg + b.vac;
+    const pv = def ? ((b.vac / def) * 100).toFixed(1) + "%" : "—";
+    return `
+      <tr>
+        <td><strong>${ym}</strong></td>
+        <td style="text-align:center;">${dCount}</td>
+        <td style="text-align:center;"><strong>${b.total}</strong></td>
+        <td style="text-align:center;">${(b.total / dCount).toFixed(1)}</td>
+        <td style="text-align:center;color:#03543f;font-weight:700;">${b.carg}</td>
+        <td style="text-align:center;color:#9b1c1c;font-weight:700;">${b.vac}</td>
+        <td style="text-align:center;font-weight:700;">${pv}</td>
+        <td style="text-align:center;">${b.sai}</td>
+        <td style="text-align:center;">${b.cor}</td>
+        <td style="text-align:center;">${b.stgo}</td>
+        <td style="text-align:center;">${b.valpo}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+// =============================================================================
+// ACCIONES CRUD (ESCRIBE EN SUPABASE SI ESTÁ CONECTADO O EN LOCALSTORAGE)
+// =============================================================================
+function populateDriverSelect(selectId, selectedVal = "") {
+  const sel = document.getElementById(selectId);
+  sel.innerHTML = state.conductores.map(c =>
+    `<option value="${escapeHtml(c.nombre)}" ${c.nombre === selectedVal ? "selected" : ""}>${escapeHtml(c.nombre)}${c.patente ? " (" + c.patente + ")" : ""}</option>`
+  ).join("");
+}
+
+function openTripModal(tripId = null, prefillDriver = null, prefillUltDesc = null) {
+  const existing = tripId ? state.viajes.find(v => v.id === tripId) : null;
+  document.getElementById("modal-trip-title").textContent = existing ? `Editar Viaje ${existing.id}` : "Programar Nuevo Viaje";
+  document.getElementById("tr-id").value = existing ? existing.id : "";
+
+  const fch = existing ? existing.fecha_programa : selectedDate;
+  const nextTurno = existing ? existing.turno : (state.viajes.filter(v => v.fecha_programa === selectedDate).length + 1);
+
+  document.getElementById("tr-fecha").value = fch;
+  document.getElementById("tr-turno").value = nextTurno;
+  populateDriverSelect("tr-conductor", existing ? existing.conductor : (prefillDriver || (state.conductores[0]?.nombre || "")));
+  document.getElementById("tr-tipo-srv").value = existing ? (existing.tipo_servicio || "Regular CMPC") : "Regular CMPC";
+  document.getElementById("tr-origen").value = existing ? (existing.origen || "CMPC Maule") : "CMPC Maule";
+  document.getElementById("tr-hora-salida").value = existing ? (existing.hora_salida || "") : "";
+  document.getElementById("tr-destino").value = existing ? (existing.destino || "") : "San Antonio DYC";
+  document.getElementById("tr-zona").value = existing ? (existing.zona || "") : "SAI";
+  document.getElementById("tr-llegada-dest").value = existing ? toLocalInputDT(existing.llegada_destino) : "";
+  document.getElementById("tr-estado").value = existing ? (existing.estado || "Programado") : "Programado";
+  document.getElementById("tr-tipo-ret").value = existing ? (existing.tipo_retorno || "Pendiente Asignar") : "Pendiente Asignar";
+  document.getElementById("tr-ruta-ret").value = existing ? (existing.ruta_retorno || "") : "";
+  document.getElementById("tr-hora-ret").value = existing ? (existing.hora_retorno || "") : "";
+  document.getElementById("tr-llegada-base").value = existing ? toLocalInputDT(existing.llegada_base) : "";
+  document.getElementById("tr-obs").value = existing ? (existing.observaciones || "") : "";
+  document.getElementById("modal-trip").dataset.prefillUd = prefillUltDesc || (existing?.ultima_descarga || "");
+
+  document.getElementById("modal-trip").classList.add("open");
+}
+
+function programFromFifo(driver, lastIso) {
+  openTripModal(null, driver, lastIso);
+}
+
+function autoInferZona() {
+  const d = (document.getElementById("tr-destino").value || "").toUpperCase();
+  const z = document.getElementById("tr-zona");
+  if (d.includes("ANTONIO") || d.includes("SAI")) z.value = "SAI";
+  else if (d.includes("CORONEL")) z.value = "CORONEL";
+  else if (d.includes("VALP") || d.includes("COLUMBO")) z.value = "VALPO";
+  else if (d.includes("STGO") || d.includes("MARINET") || d.includes("EDIPAC") || d.includes("CHIMOLSA") || d.includes("SELECTA") || d.includes("MERCADO") || d.includes("SANTIAGO")) z.value = "STGO";
+}
+
+function onTipoRetChange() {
+  const tr = document.getElementById("tr-tipo-ret").value;
+  const rInput = document.getElementById("tr-ruta-ret");
+  if (tr === "Retorna Vacío" && !rInput.value) rInput.value = "N/A - Retorna Vacío";
+}
+
+async function saveTrip() {
+  const existingId = document.getElementById("tr-id").value;
+  const fecha = document.getElementById("tr-fecha").value;
+  const turno = Number(document.getElementById("tr-turno").value || 1);
+  const conductor = document.getElementById("tr-conductor").value;
+  if (!fecha || !conductor) return toast("Fecha y Conductor son obligatorios", "err");
+
+  const id = existingId || `V-${fecha.replace(/-/g,"").slice(2)}-${String(turno).padStart(2,"0")}-${Math.random().toString(36).slice(2,5).toUpperCase()}`;
+  const udRaw = document.getElementById("modal-trip").dataset.prefillUd;
+
+  const payload = {
+    id,
+    fecha_programa: fecha,
+    turno,
+    conductor,
+    ultima_descarga: udRaw ? (udRaw.includes("T") && !udRaw.includes("-03") && !udRaw.includes("Z") ? fromLocalInputDT(udRaw.slice(0,16)) : udRaw) : null,
+    tipo_servicio: document.getElementById("tr-tipo-srv").value,
+    origen: document.getElementById("tr-origen").value,
+    hora_salida: document.getElementById("tr-hora-salida").value || "",
+    destino: document.getElementById("tr-destino").value.trim(),
+    zona: document.getElementById("tr-zona").value,
+    llegada_destino: fromLocalInputDT(document.getElementById("tr-llegada-dest").value),
+    tipo_retorno: document.getElementById("tr-tipo-ret").value,
+    ruta_retorno: document.getElementById("tr-ruta-ret").value.trim(),
+    hora_retorno: document.getElementById("tr-hora-ret").value || "",
+    llegada_base: fromLocalInputDT(document.getElementById("tr-llegada-base").value),
+    estado: document.getElementById("tr-estado").value,
+    observaciones: document.getElementById("tr-obs").value.trim(),
+    updated_at: new Date().toISOString()
+  };
+
+  try {
+    if (isCloud && sbClient) {
+      const { error } = await sbClient.from("viajes").upsert(payload, { onConflict: "id" });
+      if (error) throw error;
+      // Si el viaje se cerró y tiene llegada, actualiza ultima_descarga_base del conductor para la cola FIFO
+      const finCycle = payload.llegada_base || payload.llegada_destino;
+      if (payload.estado === "Cerrado" && finCycle) {
+        await sbClient.from("conductores").update({ ultima_descarga_base: finCycle }).eq("nombre", conductor);
+      }
+      await fetchAllFromSupabase();
+    } else {
+      const idx = state.viajes.findIndex(v => v.id === id);
+      if (idx >= 0) state.viajes[idx] = payload;
+      else state.viajes.push(payload);
+      const finCycle = payload.llegada_base || payload.llegada_destino;
+      if (payload.estado === "Cerrado" && finCycle) {
+        const c = state.conductores.find(x => x.nombre === conductor);
+        if (c) c.ultima_descarga_base = finCycle;
+      }
+      persistLocal();
+      renderAll();
+    }
+    closeModal("modal-trip");
+    toast(isCloud ? "Viaje guardado en Supabase" : "Viaje guardado localmente", "ok");
+  } catch (err) {
+    toast("Error guardando viaje: " + err.message, "err");
+  }
+}
+
+async function deleteTrip(id) {
+  if (!confirm("¿Eliminar este viaje del registro?")) return;
+  try {
+    if (isCloud && sbClient) {
+      const { error } = await sbClient.from("viajes").delete().eq("id", id);
+      if (error) throw error;
+      await fetchAllFromSupabase();
+    } else {
+      state.viajes = state.viajes.filter(v => v.id !== id);
+      persistLocal();
+      renderAll();
+    }
+    toast("Viaje eliminado", "ok");
+  } catch (err) {
+    toast("Error eliminando: " + err.message, "err");
+  }
+}
+
+function openNovedadModal() {
+  populateDriverSelect("nv-conductor");
+  document.getElementById("nv-ini").value = selectedDate;
+  document.getElementById("nv-fin").value = selectedDate;
+  document.getElementById("nv-detalle").value = "";
+  document.getElementById("modal-novedad").classList.add("open");
+}
+
+async function saveNovedad() {
+  const payload = {
+    id: "N-" + Date.now().toString(36).toUpperCase(),
+    conductor: document.getElementById("nv-conductor").value,
+    motivo: document.getElementById("nv-motivo").value,
+    fecha_inicio: document.getElementById("nv-ini").value,
+    fecha_fin: document.getElementById("nv-fin").value,
+    detalle: document.getElementById("nv-detalle").value.trim()
+  };
+  if (!payload.conductor || !payload.fecha_inicio || !payload.fecha_fin) return toast("Completa conductor y fechas", "err");
+  try {
+    if (isCloud && sbClient) {
+      const { error } = await sbClient.from("novedades").insert(payload);
+      if (error) throw error;
+      await fetchAllFromSupabase();
+    } else {
+      state.novedades.push(payload);
+      persistLocal();
+      renderAll();
+    }
+    closeModal("modal-novedad");
+    toast("Novedad guardada", "ok");
+  } catch (err) {
+    toast("Error: " + err.message, "err");
+  }
+}
+
+async function deleteNovedad(id) {
+  if (!confirm("¿Eliminar esta novedad?")) return;
+  try {
+    if (isCloud && sbClient) {
+      const { error } = await sbClient.from("novedades").delete().eq("id", id);
+      if (error) throw error;
+      await fetchAllFromSupabase();
+    } else {
+      state.novedades = state.novedades.filter(n => n.id !== id);
+      persistLocal();
+      renderAll();
+    }
+    toast("Novedad eliminada", "ok");
+  } catch (err) {
+    toast("Error: " + err.message, "err");
+  }
+}
+
+function openBolsaModal() {
+  document.getElementById("bl-fecha").value = selectedDate;
+  document.getElementById("bl-ruta").value = "";
+  document.getElementById("bl-cupos").value = 1;
+  document.getElementById("bl-detalle").value = "";
+  document.getElementById("modal-bolsa").classList.add("open");
+}
+
+async function saveBolsa() {
+  const payload = {
+    id: "R-" + Date.now().toString(36).toUpperCase(),
+    fecha: document.getElementById("bl-fecha").value,
+    zona: document.getElementById("bl-zona").value,
+    cliente_ruta: document.getElementById("bl-ruta").value.trim(),
+    cupos: Number(document.getElementById("bl-cupos").value || 1),
+    detalle: document.getElementById("bl-detalle").value.trim()
+  };
+  if (!payload.fecha || !payload.cliente_ruta) return toast("Completa fecha y ruta", "err");
+  try {
+    if (isCloud && sbClient) {
+      const { error } = await sbClient.from("bolsa_retornos").insert(payload);
+      if (error) throw error;
+      await fetchAllFromSupabase();
+    } else {
+      state.bolsa.push(payload);
+      persistLocal();
+      renderAll();
+    }
+    closeModal("modal-bolsa");
+    toast("Oferta agregada a bolsa", "ok");
+  } catch (err) {
+    toast("Error: " + err.message, "err");
+  }
+}
+
+async function deleteBolsa(id) {
+  if (!confirm("¿Eliminar oferta de bolsa?")) return;
+  try {
+    if (isCloud && sbClient) {
+      const { error } = await sbClient.from("bolsa_retornos").delete().eq("id", id);
+      if (error) throw error;
+      await fetchAllFromSupabase();
+    } else {
+      state.bolsa = state.bolsa.filter(b => b.id !== id);
+      persistLocal();
+      renderAll();
+    }
+    toast("Oferta eliminada", "ok");
+  } catch (err) {
+    toast("Error: " + err.message, "err");
+  }
+}
+
+async function saveConductorRow(idx) {
+  const c = state.conductores[idx];
+  const patente = document.getElementById(`fl-pat-${idx}`).value.trim().toUpperCase();
+  const tipo_equipo = document.getElementById(`fl-tip-${idx}`).value;
+  const ultima_descarga_base = fromLocalInputDT(document.getElementById(`fl-ud-${idx}`).value);
+  const activo = document.getElementById(`fl-act-${idx}`).checked;
+  try {
+    if (isCloud && sbClient) {
+      const { error } = await sbClient.from("conductores")
+        .update({ patente, tipo_equipo, ultima_descarga_base, activo })
+        .eq("nombre", c.nombre);
+      if (error) throw error;
+      await fetchAllFromSupabase();
+    } else {
+      Object.assign(c, { patente, tipo_equipo, ultima_descarga_base, activo });
+      persistLocal();
+      renderAll();
+    }
+    toast(`Equipo de ${c.nombre} actualizado`, "ok");
+  } catch (err) {
+    toast("Error actualizando conductor: " + err.message, "err");
+  }
+}
+
+function openConductorModal() {
+  document.getElementById("cd-nombre").value = "";
+  document.getElementById("cd-patente").value = "";
+  document.getElementById("modal-conductor").classList.add("open");
+}
+
+async function saveNewConductor() {
+  const nombre = document.getElementById("cd-nombre").value.trim().toUpperCase();
+  const patente = document.getElementById("cd-patente").value.trim().toUpperCase();
+  const tipo_equipo = document.getElementById("cd-tipo").value;
+  if (!nombre) return toast("Ingresa el nombre del conductor", "err");
+  const payload = { nombre, patente, tipo_equipo, activo: true, ultima_descarga_base: null };
+  try {
+    if (isCloud && sbClient) {
+      const { error } = await sbClient.from("conductores").insert(payload);
+      if (error) throw error;
+      await fetchAllFromSupabase();
+    } else {
+      state.conductores.push(payload);
+      state.conductores.sort((a, b) => a.nombre.localeCompare(b.nombre));
+      persistLocal();
+      renderAll();
+    }
+    closeModal("modal-conductor");
+    toast("Conductor agregado", "ok");
+  } catch (err) {
+    toast("Error: " + err.message, "err");
+  }
+}
+
+// =============================================================================
+// EXPORTACIÓN CSV (EXCEL EN ESPAÑOL — SEPARADOR PUNTO Y COMA + BOM UTF-8)
+// =============================================================================
+function downloadCSV(rows, filename) {
+  const cMap = getConductorMap();
+  const headers = ["ID","Fecha","Turno","Conductor","Patente","Tipo Equipo","Tipo Servicio","Origen","Hora Salida","Destino","Zona","Llegada Destino","Tipo Retorno","Ruta Retorno","Hora Retorno","Llegada Base","Estado","Observaciones"];
+  const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [headers.join(";")];
+  for (const v of rows) {
+    const c = cMap[v.conductor] || {};
+    lines.push([
+      v.id, v.fecha_programa, v.turno, v.conductor, c.patente || "", c.tipo_equipo || "",
+      v.tipo_servicio, v.origen, v.hora_salida, v.destino, v.zona,
+      fmtShortDT(v.llegada_destino), v.tipo_retorno, v.ruta_retorno, v.hora_retorno,
+      fmtShortDT(v.llegada_base), v.estado, v.observaciones
+    ].map(esc).join(";"));
+  }
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+
+function exportDayCSV() {
+  const rows = state.viajes.filter(v => v.fecha_programa === selectedDate).sort((a, b) => a.turno - b.turno);
+  downloadCSV(rows, `Planeacion_CMPC_${selectedDate}.csv`);
+}
+
+function exportAllCSV() {
+  const rows = [...state.viajes].sort((a, b) => a.fecha_programa.localeCompare(b.fecha_programa) || a.turno - b.turno);
+  downloadCSV(rows, `Historico_CMPC_Mimbral.csv`);
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+function escapeHtml(s) { return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function escapeJs(s) { return String(s ?? "").replace(/\\/g,"\\\\").replace(/'/g,"\\'"); }
+
+window.addEventListener("DOMContentLoaded", initApp);
+</script>
+</body>
+</html>
